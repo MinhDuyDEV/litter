@@ -98,7 +98,5 @@ install.sh
 - `stats` đọc thẳng schema nội bộ của `~/.piggery/piggery.db`, nên có thể hỏng khi piggery đổi schema.
 - Worker cần `litter` trên PATH. Peer chạy dsh cần `DSH_PERMISSION_MODE=danger-full-access` trong
   `~/.piggery/harness/dsh.json` để commit trong worktree (máy này đã đặt).
-- `rules/workroom-skills.md` vẫn gắn cho mọi session `solo` và vẫn hướng "implement-spec" sang team
-  workroom. Gỡ entry `solo` khỏi đó nếu bạn không muốn session mới bị kéo về workroom.
 
 Nguồn gốc nội dung: [NOTICE.md](NOTICE.md).
