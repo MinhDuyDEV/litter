@@ -1,0 +1,78 @@
+# litter: Supervisor - Lead - Peer with the brake before the work and a receipt at the end
+# (after piggery's slp and vhlam.com's SLP and coding-agent anti-pattern articles).
+# The Owner settles one outcome with a budget in their own session, which founds the team and becomes
+# the Supervisor (the gate). The Lead reads, sends a plan, and waits for the Supervisor's `go` before
+# anything is built; Peers own scopes; a reviewer on another model family reads a candidate only when
+# the plan named its risk. Done is a `litter verify` receipt that the outcome's check passes.
+# The law (rules/litter-law.md) reaches every role through `prompts:` in ~/.piggery/config.yaml.
+# Routing is the fence: a Peer and the reviewer reach only the Lead; only the Lead reaches the Supervisor.
+# Models: a role that pins a model pins its harness too (names belong to one harness).
+template: litter
+summary: "One outcome at a time: your session (Supervisor) settles it with a budget, the Lead plans the shortest route and waits for go, Peers build it, a reviewer on another model family reads risky candidates; done is a receipt that the outcome's check passes."
+auto_join_role: supervisor   # the session that founds the team (yours) is the Supervisor and the gate
+roles:
+  supervisor:
+    description: Settles the outcome, its budget and what is not wanted now with the Owner; opens a lane; says go or rework on the Lead's plan; accepts on receipts; reports outcomes.
+    instructions_file: prompts/supervisor.md
+    tools: [send, inbox, who, agent]
+    can_spawn: [lead]
+    can_pin: false
+    can_set_cwd: true
+    spawn:
+      harness: inherit
+      model: inherit
+      thinking: inherit
+      allow_tools: []
+  lead:
+    description: Plans the shortest route and waits for go; splits it into scopes with one owner each; judges each handback on its receipt; integrates.
+    instructions_file: prompts/lead.md
+    tools: [send, inbox, who, agent]
+    can_spawn: [peer, reviewer]
+    can_pin: false
+    can_set_cwd: true
+    spawn:
+      harness: pi
+      model: cliproxyapi/claude-sonnet-5-5
+      thinking: high
+      allow_tools: []
+  peer:
+    description: Owns one scope and how it is built; says so with evidence when the work is aimed wrong or bigger than the outcome needs; hands back a commit with receipts.
+    instructions_file: prompts/peer.md
+    tools: [send, inbox, who]
+    can_spawn: []
+    can_pin: false
+    can_set_cwd: false
+    spawn:
+      harness: dsh
+      model: cliproxyapi/deepseek-v4.1-flash
+      thinking: high
+      allow_tools: []
+  reviewer:
+    description: Reads one candidate for one question on another model family, runs what it needs, edits nothing; also says what could be removed.
+    instructions_file: prompts/reviewer.md
+    tools: [send, inbox, who]
+    can_spawn: []
+    can_pin: false
+    can_set_cwd: false
+    spawn:
+      harness: pi
+      model: cliproxyapi/gpt-6.1-sol
+      thinking: high
+      allow_tools: []
+routing:
+  - {from: supervisor, to: lead, allow: true, cc: []}
+  - {from: lead, to: supervisor, allow: true, cc: []}
+  - {from: lead, to: peer, allow: true, cc: []}
+  - {from: peer, to: lead, allow: true, cc: []}
+  - {from: lead, to: reviewer, allow: true, cc: []}
+  - {from: reviewer, to: lead, allow: true, cc: []}
+timers:
+  # fires only while a member is working with no turn end; set above a normal long turn
+  - {on: lead, notify: reports_to, silent_for: 45m}
+  - {on: peer, notify: reports_to, silent_for: 40m}
+  - {on: reviewer, notify: reports_to, silent_for: 30m}
+limits:
+  depth: 2                 # supervisor -> lead -> peer | reviewer
+  concurrency: 5           # one lane: lead + 2 Peers + reviewer, one spare; idle workers count
+  messages_per_participant_per_minute: 20
+  max_respawn_per_hour: 3
