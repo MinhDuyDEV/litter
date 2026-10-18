@@ -23,7 +23,7 @@ workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, br
 Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
         │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate
         └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
-             ├─ peer  ×≤2  (dsh, một scope, worktree riêng khi đụng chung file)
+             ├─ peer  ×≤2  (dsh · deepseek 1017 · max, một scope, worktree riêng khi đụng chung file)
              └─ reviewer   (họ GPT, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
                             migration, contract công khai, hoặc sửa đã hỏng hai lần)
 câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` hoặc `dual-lens`
@@ -33,7 +33,7 @@ câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` ho�
 |---|---|---|
 | supervisor | session của bạn | luôn có |
 | lead | pi · `cliproxyapi/claude-sonnet-5-5` | một cho mỗi lane (mặc định một lane) |
-| peer | dsh · `cliproxyapi/deepseek-v4.1-flash` | tối đa 2 cùng lúc |
+| peer | dsh · `cliproxyapi/deepseek-v4.1-flash:1017-cloud`, thinking `max` | tối đa 2 cùng lúc |
 | reviewer | pi · `cliproxyapi/gpt-6.1-sol` | chỉ khi có rủi ro |
 
 Đổi model trong `templates/litter/manifest.yaml`, rồi chạy lại `./install.sh`. Team đã found thì giữ

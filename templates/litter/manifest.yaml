@@ -44,8 +44,8 @@ roles:
     can_set_cwd: false
     spawn:
       harness: dsh
-      model: cliproxyapi/deepseek-v4.1-flash
-      thinking: high
+      model: cliproxyapi/deepseek-v4.1-flash:1017-cloud   # id as ~/.dsh/profiles/sdk names it
+      thinking: max
       allow_tools: []
   reviewer:
     description: Reads one candidate for one question on another model family, runs what it needs, edits nothing; also says what could be removed.
