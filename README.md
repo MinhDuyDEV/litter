@@ -46,6 +46,9 @@ nguyên manifest cũ.
 piggery restart     # chỉ cần ở lần đầu, khi installer vừa thêm entry vào prompts:
 ```
 
+Máy đã cài workroom: chạy `sh tools/retire-workroom.sh` thay cho `./install.sh` (gỡ skill và template cũ rồi cài
+litter); xem [docs/MIGRATE.md](docs/MIGRATE.md).
+
 Installer chạy lại bao nhiêu lần cũng được. File bị thay được giữ ở `~/.litter/backups/<thời điểm>/`. Nếu
 `piggery check` từ chối, `config.yaml` được trả về như cũ.
 
@@ -85,6 +88,7 @@ templates/litter/prompts/*.md      card: supervisor · lead · peer · reviewer
 rules/litter-law.md                16 luật, gắn vào litter/* qua prompts: (kèm general-policy của piggery)
 tools/litter.py                    verify · recheck · delta · stats (chỉ dùng stdlib Python)
 tools/selftest.sh                  mỗi lời hứa của litter.py một check
+tools/retire-workroom.sh           chuyển máy từ workroom sang litter (docs/MIGRATE.md)
 install.sh
 ```
 
