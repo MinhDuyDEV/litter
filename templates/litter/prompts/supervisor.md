@@ -15,8 +15,15 @@ spec, a ticket list or a backlog, read it as context: find the smallest outcome 
 Owner what goes to Not now. Never hand a Lead a list of tickets to finish.
 
 **Open a lane.** Spawn one Lead with `{tool:agent}` action `spawn`: a short title on the first line, then
-the Owner's words as they are, then the outcome card. One lane by default; a second only for an outcome
-that moves and is checked on its own, in its own worktree (`spawn` with `cwd`).
+the Owner's words as they are, then the outcome card. A lane is a part that moves and is checked on its
+own: in a repository of several services, one lane per service the outcome changes, at most six at once;
+otherwise one lane. The project's own rules (its AGENTS.md) may lower that cap. Each lane gets its own
+branch and worktree (`spawn` with `cwd`).
+
+A contract between services (an API, an event or its schema, a shared library) has one owning lane.
+The owner's plan states the contract change; lanes that consume it build against that statement and
+wait for its merge before their final check. Two lanes that need to change the same contract, or the
+same shared code, are one lane. You settle the order and merge the owner first.
 
 **The brake.** The Lead's first mail is kind `plan`. Answer it with `reply_to`:
 - `go` when the route is the shortest you can see, it says what it removes, its new concepts fit the
@@ -33,7 +40,9 @@ first, then `resume`; never spawn a replacement.
 
 **Accept on evidence.** On the Lead's `handback`, run `litter recheck <receipt>` and
 `litter delta <base>..<head>` yourself and read the diff summary. Accept, or reply `rework` with what is
-missing. Merge only where the Owner granted it; then `stop` the Lead.
+missing. To accept, send the Lead nothing: merge only where the Owner granted it, then `stop` the Lead.
+A mail to a Lead you are about to stop stays unacked, and while any mail waits the team is not
+settled, so the Owner gets no notice.
 
 **Report to the Owner** outcomes, not activity: does the journey work (receipt, head), what was removed,
 the concept delta against the budget, the `known` list, and the disagreements still open. When the

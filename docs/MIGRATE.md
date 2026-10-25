@@ -76,10 +76,8 @@ chép `config.yaml` của backup về, rồi `piggery restart`.
 litter ghim model cứng trong `templates/litter/manifest.yaml`. Máy phải chạy được:
 
 - Lead: pi `cliproxyapi/claude-sonnet-5-5`;
-- reviewer: pi `cliproxyapi/gpt-6.1-sol`;
-- peer: dsh `cliproxyapi/deepseek-v4.1-flash:1017-cloud`, thinking `max`. Model này phải có trong
-  `~/.dsh/profiles/sdk/cordis.patch.yml`, và `~/.piggery/harness/dsh.json` phải có
-  `DSH_PERMISSION_MODE=danger-full-access` để commit được trong worktree.
+- reviewer: pi `cliproxyapi/claude-opus-5-5`, thinking `medium`;
+- peer: pi `cliproxyapi/hive-deepseek-v4.1-flash-1017`, thinking `high`.
 
 Kiểm nhanh:
 `PIGGERY_DISABLED=1 pi -p --no-session --model cliproxyapi/claude-sonnet-5-5 "Reply with the single word: ok"`.

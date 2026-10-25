@@ -23,8 +23,8 @@ workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, br
 Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
         │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate
         └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
-             ├─ peer  ×≤2  (dsh · deepseek 1017 · max, một scope, worktree riêng khi đụng chung file)
-             └─ reviewer   (họ GPT, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
+             ├─ peer  ×≤2  (pi · deepseek 1017 · high, một scope, worktree riêng khi đụng chung file)
+             └─ reviewer   (khác họ model với peer, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
                             migration, contract công khai, hoặc sửa đã hỏng hai lần)
 câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` hoặc `dual-lens`
 ```
@@ -32,12 +32,15 @@ câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` ho�
 | Vai | Harness / model (máy này) | Khi nào |
 |---|---|---|
 | supervisor | session của bạn | luôn có |
-| lead | pi · `cliproxyapi/claude-sonnet-5-5` | một cho mỗi lane (mặc định một lane) |
-| peer | dsh · `cliproxyapi/deepseek-v4.1-flash:1017-cloud`, thinking `max` | tối đa 2 cùng lúc |
-| reviewer | pi · `cliproxyapi/gpt-6.1-sol` | chỉ khi có rủi ro |
+| lead | pi · `cliproxyapi/claude-sonnet-5-5` | một cho mỗi lane: mỗi service mà outcome đổi một lane, tối đa 6; repo một service thì một lane |
+| peer | pi · `cliproxyapi/hive-deepseek-v4.1-flash-1017`, thinking `high` | tối đa 2 cùng lúc |
+| reviewer | pi · `cliproxyapi/claude-opus-5-5`, thinking `medium` | chỉ khi có rủi ro |
 
 Đổi model trong `templates/litter/manifest.yaml`, rồi chạy lại `./install.sh`. Team đã found thì giữ
 nguyên manifest cũ.
+
+Repo cần ít lane hơn, hoặc có tài nguyên phải chạy lần lượt (ví dụ một lock cho e2e nặng), ghi điều đó vào
+`AGENTS.md` của repo: luật của project thắng khi nó chặt hơn law (`rules/litter-law.md`, dòng 1).
 
 ## Cài
 
@@ -100,7 +103,6 @@ install.sh
 - "Chỉ đọc" của reviewer và "chưa có go thì chưa viết code" là luật trong prompt; piggery không thể
   cưỡng chế việc ghi file.
 - `stats` đọc thẳng schema nội bộ của `~/.piggery/piggery.db`, nên có thể hỏng khi piggery đổi schema.
-- Worker cần `litter` trên PATH. Peer chạy dsh cần `DSH_PERMISSION_MODE=danger-full-access` trong
-  `~/.piggery/harness/dsh.json` để commit trong worktree (máy này đã đặt).
+- Worker cần `litter` trên PATH.
 
 Nguồn gốc nội dung: [NOTICE.md](NOTICE.md).

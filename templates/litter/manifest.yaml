@@ -43,9 +43,9 @@ roles:
     can_pin: false
     can_set_cwd: false
     spawn:
-      harness: dsh
-      model: cliproxyapi/deepseek-v4.1-flash:1017-cloud   # id as ~/.dsh/profiles/sdk names it
-      thinking: max
+      harness: pi
+      model: cliproxyapi/hive-deepseek-v4.1-flash-1017
+      thinking: high
       allow_tools: []
   reviewer:
     description: Reads one candidate for one question on another model family, runs what it needs, edits nothing; also says what could be removed.
@@ -56,8 +56,8 @@ roles:
     can_set_cwd: false
     spawn:
       harness: pi
-      model: cliproxyapi/gpt-6.1-sol
-      thinking: high
+      model: cliproxyapi/claude-opus-5-5
+      thinking: medium
       allow_tools: []
 routing:
   - {from: supervisor, to: lead, allow: true, cc: []}
@@ -73,6 +73,6 @@ timers:
   - {on: reviewer, notify: reports_to, silent_for: 30m}
 limits:
   depth: 2                 # supervisor -> lead -> peer | reviewer
-  concurrency: 5           # one lane: lead + 2 Peers + reviewer, one spare; idle workers count
+  concurrency: 20          # ceiling for 6 lanes (one per service): 6 Leads + 12 Peers + 2 reviewers; a repo lowers it in its AGENTS.md
   messages_per_participant_per_minute: 20
   max_respawn_per_hour: 3
