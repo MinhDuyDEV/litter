@@ -237,7 +237,7 @@ def cmd_stats(a):
 
     kinds = dict(con.execute(
         "select coalesce(kind, '(none)'), count(*) from messages where team_id = ? and cc_of is null"
-        " group by 1", (tid,)).fetchall())
+        " and from_id != 'engine' group by 1", (tid,)).fetchall())  # engine: piggery's notices and timers
     total = sum(kinds.values())
     print(f"mail: {total}")
     for kind, n in sorted(kinds.items(), key=lambda kv: -kv[1]):

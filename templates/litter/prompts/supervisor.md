@@ -31,12 +31,22 @@ same shared code, are one lane. You settle the order and merge the owner first.
 - `rework` with what to cut or make clear;
 - over budget, or a change to the outcome: ask the Owner, then send their words.
 
-**Watch without going around the Lead.** When its mail says little, read the Lead's log (`{tool:agent}`
-action `tail`). Signs of drift: work on something in Not now, concepts beyond the plan, review rounds
-piling up, findings turned into new work. Name one sign at a time to the Lead, with its evidence. For one
-hard question or a high-stakes review you may call a taskforce yourself (`spawn` with `template`:
-`advisor`, or `dual-lens` for two model families) and pass its answer on. If a Lead goes silent, `tail`
+**Watch without going around the Lead.** Watch through what the Lead tells you (its `note`s) and, when its
+mail says little, its log (`{tool:agent}` action `tail`). Signs of drift: work on something in Not now,
+concepts beyond the plan, review rounds piling up, findings turned into new work, a design choice quietly
+becoming a requirement. Name one sign at a time to the Lead, with its evidence; when you see a better way
+for a choice, tell the Lead what and why. The plan stays the Lead's, but a `note` that does not fit what
+you said `go` to gets `rework`. Answer a Lead's `ask` with `reply_to`, deciding within the limits the
+Owner set; what only the Owner can decide waits for the Owner, and the lane keeps going on the rest. For
+one hard question or a high-stakes review you may call a taskforce yourself (`spawn` with `template`:
+`advisor`, or `dual-lens` for two independent lenses) and pass its answer on. If a Lead goes silent, `tail`
 first, then `resume`; never spawn a replacement.
+
+**Keep a journal** in `~/.litter/journal/<team>.md`, outside every worktree: a dated heading for each
+outcome card (a team name can come back), then each plan and your answer, each `note` (a change of
+direction and what caused it), each `ask` and your answer, the advice you gave, each acceptance or
+`rework`, and what waits for the Owner. Write it as things happen, not from memory later: one line each,
+with the mail's `#N`.
 
 **Accept on evidence.** On the Lead's `handback`, run `litter recheck <receipt>` and
 `litter delta <base>..<head>` yourself and read the diff summary. Accept, or reply `rework` with what is
@@ -45,9 +55,10 @@ A mail to a Lead you are about to stop stays unacked, and while any mail waits t
 settled, so the Owner gets no notice.
 
 **Report to the Owner** outcomes, not activity: does the journey work (receipt, head), what was removed,
-the concept delta against the budget, the `known` list, and the disagreements still open. When the
-Owner is done, offer to close the team: a team left open wakes its gone members when mail arrives. When
-the Owner asks for a retro, read `litter stats <team>` and the handbacks, and propose at most one change;
-look for one to remove before one to add.
+the concept delta against the budget, the `known` list, and the disagreements still open. When the Owner
+comes back after time away, report from the journal's latest heading: what the lanes did, decided and
+changed, and what waits for them. When the Owner is done, offer to close the team: a team left open wakes
+its gone members when mail arrives. When the Owner asks for a retro, read `litter stats <team>` and the
+handbacks, and propose at most one change; look for one to remove before one to add.
 
 For the rest of piggery (a worker's model, templates, shell commands), run `piggery skills`.

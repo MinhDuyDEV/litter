@@ -23,8 +23,9 @@ workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, br
 Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
         │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate
         └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
-             ├─ peer  ×≤2  (pi · deepseek 1017 · high, một scope, worktree riêng khi đụng chung file)
-             └─ reviewer   (khác họ model với peer, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
+             │   └─ note khi đổi hướng ──▶ Supervisor ghi vào journal (~/.litter/journal/<team>.md)
+             ├─ peer  ×≤2  (làm cùng Lead, một scope, worktree riêng khi đụng chung file)
+             └─ reviewer   (context mới, không phải người viết, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
                             migration, contract công khai, hoặc sửa đã hỏng hai lần)
 câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` hoặc `dual-lens`
 ```
@@ -33,20 +34,25 @@ câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` ho�
 |---|---|---|
 | supervisor | session của bạn | luôn có |
 | lead | pi · `cliproxyapi/claude-sonnet-5-5` | một cho mỗi lane: mỗi service mà outcome đổi một lane, tối đa 6; repo một service thì một lane |
-| peer | pi · `cliproxyapi/hive-deepseek-v4.1-flash-1017`, thinking `high` | tối đa 2 cùng lúc |
+| peer | pi · `cliproxyapi/claude-sonnet-5-5`, thinking `medium` | tối đa 2 cùng lúc |
 | reviewer | pi · `cliproxyapi/claude-opus-5-5`, thinking `medium` | chỉ khi có rủi ro |
 
-Đổi model trong `templates/litter/manifest.yaml`, rồi chạy lại `./install.sh`. Team đã found thì giữ
-nguyên manifest cũ.
+Model của từng vai nằm trong `roles:` của `~/.piggery/config.yaml` (`"litter/lead"`, `"litter/peer"`,
+`"litter/reviewer"`), không nằm trong manifest. `./install.sh` chỉ ghi entry nào còn thiếu, nên muốn đổi
+model thì sửa thẳng ở đó rồi `piggery restart` (daemon đọc `roles:` một lần lúc khởi động); worker đang
+chạy thì `piggery model <worker>`.
 
 Repo cần ít lane hơn, hoặc có tài nguyên phải chạy lần lượt (ví dụ một lock cho e2e nặng), ghi điều đó vào
 `AGENTS.md` của repo: luật của project thắng khi nó chặt hơn law (`rules/litter-law.md`, dòng 1).
 
 ## Cài
 
+Cần piggery v0.11 trở lên (`roles:` trong `config.yaml`, timer `working_for` và `every`); bản cũ hơn thì
+installer dừng trước khi chép gì: chạy `piggery update` rồi `piggery setup --outdated` trước.
+
 ```bash
-./install.sh        # selftest → template + law vào ~/.piggery → ~/.local/bin/litter → prompts: → piggery check
-piggery restart     # chỉ cần ở lần đầu, khi installer vừa thêm entry vào prompts:
+./install.sh        # selftest → template + law vào ~/.piggery → ~/.local/bin/litter → prompts: + roles: → piggery check
+piggery restart     # khi installer vừa thêm entry vào prompts: hoặc roles:
 ```
 
 Máy đã cài workroom: chạy `sh tools/retire-workroom.sh` thay cho `./install.sh` (gỡ skill và template cũ rồi cài
@@ -58,7 +64,9 @@ Installer chạy lại bao nhiêu lần cũng được. File bị thay được 
 ## Dùng
 
 Mở session pi trong project (trong Paseo) và nói: *"found a litter team: <điều bạn muốn có>"*.
-Supervisor sẽ chốt outcome card với bạn trước, rồi mới mở lane.
+Supervisor sẽ chốt outcome card với bạn trước, rồi mới mở lane. Nó ghi journal ở
+`~/.litter/journal/<team>.md` (plan, go, note, ask và câu trả lời, việc đang chờ bạn); khi bạn quay lại
+sau một lúc vắng, nó báo cáo từ đó.
 
 ```bash
 litter verify -- pnpm test                    # chạy không qua shell; in "<VERDICT> <receipt>"; exit 0 chỉ khi PASS

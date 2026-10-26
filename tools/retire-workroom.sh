@@ -16,6 +16,9 @@ DROP_UNUSED="loop-me setup-ts-deep-modules writing-beats writing-fragments writi
 
 command -v piggery >/dev/null || { echo "retire: piggery is not on PATH" >&2; exit 1; }
 [ -f "$P/config.yaml" ] || { echo "retire: no $P/config.yaml; run 'piggery setup pi' first" >&2; exit 1; }
+# install.sh at the end needs piggery v0.11: refuse before anything is taken out.
+piggery template --help 2>&1 | grep -Eq '^[[:space:]]+update ' || {
+  echo "retire: litter needs piggery v0.11 or later; run 'piggery update', then 'piggery setup --outdated'" >&2; exit 1; }
 
 # The restart at the end stops running workers: refuse while any team is open.
 open=$(piggery ps --json --no-start 2>/dev/null \

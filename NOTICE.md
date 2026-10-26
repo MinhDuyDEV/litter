@@ -2,7 +2,7 @@
 
 | Part | Source | How it is used |
 |---|---|---|
-| `templates/litter/manifest.yaml`, `templates/litter/prompts/*.md` | piggery `manifests/slp.yaml`, `manifests/prompts/slp/*.md`, github.com/sting8k/piggery (v0.10.3) | text adapted: the brake, receipts, finding labels and the reviewer added; MIT notice below |
+| `templates/litter/manifest.yaml`, `templates/litter/prompts/*.md` | piggery `manifests/slp.yaml`, `manifests/prompts/slp/*.md`, github.com/sting8k/piggery (v0.11.2) | text adapted: the brake, receipts, finding labels and the reviewer added; MIT notice below |
 | `rules/litter-law.md` | vhlam.com: "Bàn về multi-agent orchestration và mô hình SLP", "10 Anti Pattern kinh điển khi làm việc với Coding Agent" | ideas only, own wording |
 | `tools/litter.py` receipts, `recheck` | alliance-work (github.com/haohao3k/alliance-work): candidate-bound verification reports | idea only, own code; the repository has no license |
 | finding labels, "a skill only for a failure seen twice" | seatwork (github.com/sting9k/seatwork) | ideas only, own wording; the repository has no license |

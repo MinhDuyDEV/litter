@@ -66,18 +66,20 @@ upstream nên để nguyên.
 | `templates/studio/manifest.yaml` | chuyển vào backup: card của studio trỏ vào thủ tục của workroom. `procedures/` và `tools/` của studio ở lại, vì taskforce `imp-*` và rule `impeccable-skills.md` dùng chúng |
 | `rules/workroom-skills.md` | chuyển vào backup, bỏ entry của nó khỏi `prompts:` |
 | `prompts:` trong `config.yaml` | bỏ `workroom/*` và `studio/*` khỏi các entry còn lại; `./install.sh` thêm `litter-law.md` và `general-policy.md` cho `litter/*` |
+| `roles:` trong `config.yaml` | `./install.sh` thêm `litter/lead`, `litter/peer`, `litter/reviewer` nếu chưa có |
 
-Sau khi chạy, `piggery template list` còn: các template built-in, `litter`, `wr-scout`, `imp-*`, và
-`godkit-dual-lens` nếu máy có. Muốn trả lại một template: chép từ backup về `~/.piggery/templates/`,
-chép `config.yaml` của backup về, rồi `piggery restart`.
+Sau khi chạy, `piggery template list` còn: các template built-in, `litter`, `wr-scout` và `imp-*`.
+Muốn trả lại một template: chép từ backup về `~/.piggery/templates/`, chép `config.yaml` của backup về,
+rồi `piggery restart`.
 
 ## Model cần có trên máy
 
-litter ghim model cứng trong `templates/litter/manifest.yaml`. Máy phải chạy được:
+`./install.sh` ghi model mặc định của litter vào `roles:` trong `~/.piggery/config.yaml` (cần piggery v0.11
+trở lên). Máy phải chạy được:
 
 - Lead: pi `cliproxyapi/claude-sonnet-5-5`;
 - reviewer: pi `cliproxyapi/claude-opus-5-5`, thinking `medium`;
-- peer: pi `cliproxyapi/hive-deepseek-v4.1-flash-1017`, thinking `high`.
+- peer: pi `cliproxyapi/claude-sonnet-5-5`, thinking `medium`.
 
 Kiểm nhanh:
 `PIGGERY_DISABLED=1 pi -p --no-session --model cliproxyapi/claude-sonnet-5-5 "Reply with the single word: ok"`.
