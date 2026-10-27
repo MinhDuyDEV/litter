@@ -23,7 +23,7 @@ workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, br
 Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
         │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate
         └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
-             │   └─ note khi đổi hướng ──▶ Supervisor ghi vào journal (~/.litter/journal/<team>.md)
+             │   └─ note khi đổi hướng ──▶ Supervisor ghi vào journal (~/.litter/journal/<repo>.md)
              ├─ peer  ×≤2  (làm cùng Lead, một scope, worktree riêng khi đụng chung file)
              └─ reviewer   (context mới, không phải người viết, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
                             migration, contract công khai, hoặc sửa đã hỏng hai lần)
@@ -65,7 +65,8 @@ Installer chạy lại bao nhiêu lần cũng được. File bị thay được 
 
 Mở session pi trong project (trong Paseo) và nói: *"found a litter team: <điều bạn muốn có>"*.
 Supervisor sẽ chốt outcome card với bạn trước, rồi mới mở lane. Nó ghi journal ở
-`~/.litter/journal/<team>.md` (plan, go, note, ask và câu trả lời, việc đang chờ bạn); khi bạn quay lại
+`~/.litter/journal/<repo>.md`, mỗi repo một file dù mở bao nhiêu team ở đó (kể cả team `-2`), heading ghi
+ngày và tên team (plan, go, note, ask và câu trả lời, việc đang chờ bạn); khi bạn quay lại
 sau một lúc vắng, nó báo cáo từ đó.
 
 ```bash

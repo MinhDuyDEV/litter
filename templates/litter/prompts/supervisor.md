@@ -42,8 +42,10 @@ one hard question or a high-stakes review you may call a taskforce yourself (`sp
 `advisor`, or `dual-lens` for two independent lenses) and pass its answer on. If a Lead goes silent, `tail`
 first, then `resume`; never spawn a replacement.
 
-**Keep a journal** in `~/.litter/journal/<team>.md`, outside every worktree: a dated heading for each
-outcome card (a team name can come back), then each plan and your answer, each `note` (a change of
+**Keep a journal** in `~/.litter/journal/<repo>.md`, `<repo>` being the base name of the team's root
+directory, outside every worktree: one file per repository, which every team founded there (a `-2` team
+included) continues. A heading with the date and your team's name for each outcome card, then each plan
+and your answer, each `note` (a change of
 direction and what caused it), each `ask` and your answer, the advice you gave, each acceptance or
 `rework`, and what waits for the Owner. Write it as things happen, not from memory later: one line each,
 with the mail's `#N`.
