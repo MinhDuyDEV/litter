@@ -2,8 +2,9 @@
 """litter: receipts that bind a check's result to the exact code it ran on, the concept delta of a
 change, and a piggery team's mail telemetry. Standard library only.
 
-  litter verify [--name N] [--input FILE]... [--timeout S] [--cwd DIR] -- CMD ARGS...
-  litter recheck RECEIPT
+  litter verify [--name N] [--kind test|runtime|analysis] [--input FILE]... [--artifact FILE]...
+                [--unverified TEXT]... [--timeout S] [--cwd DIR] -- CMD ARGS...
+  litter recheck RECEIPT [--head COMMIT]
   litter delta BASE[..HEAD] [--config FILE]
   litter stats TEAM
 """
@@ -14,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -48,6 +50,17 @@ def file_digest(path):
     return h.hexdigest()
 
 
+def fingerprint(head, diff, untracked, inputs):
+    """One digest for HEAD, the diff on top of it, the untracked files [(path, digest)] and the inputs."""
+    h = hashlib.sha256()
+    h.update(head.encode() + b"\0" + hashlib.sha256(diff).digest())
+    for p, d in untracked:
+        h.update(p + b"\0" + d.encode() + b"\0")
+    for i in inputs:
+        h.update(i.encode() + b"\0" + file_digest(i).encode() + b"\0")
+    return h.hexdigest()
+
+
 def snapshot(cwd, inputs):
     """What the candidate is: HEAD, every change to tracked files, every untracked file that git does not
     ignore, and the named input files (ignored configuration a check reads)."""
@@ -55,14 +68,9 @@ def snapshot(cwd, inputs):
     head = git(root, "rev-parse", "--verify", "HEAD").strip()
     diff = git(root, "diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv", "--no-color", binary=True)
     listed = git(root, "ls-files", "-z", "--others", "--exclude-standard", binary=True).split(b"\0")
-    untracked = sorted(p for p in listed if p)
-    h = hashlib.sha256()
-    h.update(head.encode() + b"\0" + hashlib.sha256(diff).digest())
-    for p in untracked:
-        h.update(p + b"\0" + file_digest(os.path.join(root, os.fsdecode(p))).encode() + b"\0")
-    for i in inputs:
-        h.update(i.encode() + b"\0" + file_digest(i).encode() + b"\0")
-    return {"root": root, "head": head, "digest": h.hexdigest(), "clean": not diff and not untracked}
+    untracked = [(p, file_digest(os.path.join(root, os.fsdecode(p)))) for p in sorted(p for p in listed if p)]
+    return {"root": root, "head": head, "digest": fingerprint(head, diff, untracked, inputs),
+            "clean": not diff and not untracked}
 
 
 def run_check(command, cwd, log, timeout):
@@ -106,6 +114,18 @@ def cmd_verify(a):
     started = time.time()
     exit_code, error = run_check(command, cwd, log, a.timeout)
     after = snapshot(cwd, inputs)
+    # an artifact (screenshot, trace) is copied next to the receipt, so a later run cannot change it
+    artifacts, missing = [], []
+    for i, path in enumerate(a.artifact):
+        if not os.path.isfile(path):
+            missing.append(path)
+            continue
+        kept = folder / f"{stamp}-{name}.artifacts" / f"{i}-{Path(path).name}"
+        kept.parent.mkdir(exist_ok=True)
+        shutil.copy2(path, kept)
+        artifacts.append({"path": str(kept), "from": os.path.abspath(path), "sha256": file_digest(kept)})
+    if missing and exit_code == 0 and not error:
+        error = "it left no artifact " + ", ".join(missing)
     if after["digest"] != before["digest"]:
         verdict = "STALE"  # the code changed while the check ran: the result belongs to no one version
     elif error:
@@ -114,17 +134,18 @@ def cmd_verify(a):
         verdict = "PASS" if exit_code == 0 else "FAIL"
 
     receipt = {
-        "version": 1, "name": name, "command": command, "cwd": cwd, "inputs": inputs,
+        "version": 1, "name": name, "kind": a.kind, "command": command, "cwd": cwd, "inputs": inputs,
         "root": before["root"], "head": before["head"], "digest": before["digest"], "clean": before["clean"],
         "started": datetime.datetime.fromtimestamp(started, datetime.timezone.utc).isoformat(),
         "seconds": round(time.time() - started, 1), "exit": exit_code, "error": error,
         "verdict": verdict, "log": str(log), "log_sha256": file_digest(log),
+        "artifacts": artifacts, "unverified": a.unverified,
     }
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
     tail = log.read_bytes().decode(errors="replace").splitlines()[-15:]
     print("\n".join(tail))
     detail = error or f"exit {exit_code}"
-    print(f"--- {name}: {detail}, {receipt['seconds']}s, head {before['head'][:12]}"
+    print(f"--- {name} ({a.kind}): {detail}, {receipt['seconds']}s, head {before['head'][:12]}"
           f"{'' if before['clean'] else ' + uncommitted changes'}")
     print(f"{verdict} {receipt_path}")
     return 0 if verdict == "PASS" else 1
@@ -138,18 +159,36 @@ def cmd_recheck(a):
     problems = []
     if r.get("verdict") != "PASS":
         problems.append(f"the verdict is {r.get('verdict')}")
-    now = snapshot(r["root"], r.get("inputs", []))
-    if now["head"] != r["head"]:
-        problems.append(f"HEAD moved from {r['head'][:12]} to {now['head'][:12]}")
-    elif now["digest"] != r["digest"]:
-        problems.append("the working tree or an input changed since the check ran")
+    if a.head:
+        # the commit being accepted, wherever the receipt's worktree is now: only a clean run proves a commit
+        want = git(os.getcwd(), "rev-parse", "--verify", a.head + "^{commit}").strip()
+        if not r["clean"]:
+            problems.append("the check ran with uncommitted changes, so it proves no commit: commit, then verify")
+        elif r["head"] != want:
+            problems.append(f"the check ran on {r['head'][:12]}, not on {want[:12]}")
+        elif fingerprint(r["head"], b"", [], r.get("inputs", [])) != r["digest"]:
+            problems.append("an input changed since the check ran")
+    else:
+        now = snapshot(r["root"], r.get("inputs", []))
+        if now["head"] != r["head"]:
+            problems.append(f"HEAD moved from {r['head'][:12]} to {now['head'][:12]}")
+        elif now["digest"] != r["digest"]:
+            problems.append("the working tree or an input changed since the check ran")
     if file_digest(r["log"]) != r.get("log_sha256"):
         problems.append("the log is missing or changed")
+    for art in r.get("artifacts", []):
+        if file_digest(art["path"]) != art["sha256"]:
+            problems.append(f"the artifact {art['path']} is missing or changed")
     if problems:
         print(f"REFUSED {a.receipt}: " + "; ".join(problems))
         return 1
     state = "committed" if r["clean"] else "with uncommitted changes, bound by digest"
-    print(f"OK {r['name']} PASS on {r['head'][:12]} ({state}), run {r['started']}: {' '.join(r['command'])}")
+    print(f"OK {r['name']} PASS ({r.get('kind', 'test')}) on {r['head'][:12]} ({state}), run {r['started']}:"
+          f" {' '.join(r['command'])}")
+    for art in r.get("artifacts", []):
+        print(f"  artifact {art['path']}")
+    for gap in r.get("unverified", []):
+        print(f"  unverified: {gap}")
     return 0
 
 
@@ -162,6 +201,19 @@ def load_concepts(root, path):
     except ValueError as e:
         sys.exit(f"litter delta: {config}: {e}")
     return concepts, config
+
+
+def changed_lines(root, span, *specs):
+    """(sign, text) of each line added or removed in span; a file's header (`--- a/x`) is not a line."""
+    hunk = False
+    for line in git(root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", span, "--",
+                    *specs).splitlines():
+        if line.startswith("diff --git "):
+            hunk = False
+        elif line.startswith("@@"):
+            hunk = True
+        elif hunk and line[:1] in "+-":
+            yield line[0], line[1:]
 
 
 def cmd_delta(a):
@@ -186,6 +238,11 @@ def cmd_delta(a):
     print(f"  {'files':<22} +{files['A']:<6} -{files['D']:<6} net {files['A'] - files['D']:+d}")
     for bucket, (added, removed) in lines.items():
         print(f"  {bucket + ' lines':<22} +{added:<6} -{removed:<6} net {added - removed:+d}")
+    temporary = {"+": 0, "-": 0}
+    for sign, text in changed_lines(root, span):
+        temporary[sign] += "TEMPORARY:" in text
+    added, removed = temporary["+"], temporary["-"]
+    print(f"  {'TEMPORARY: markers':<22} +{added:<6} -{removed:<6} net {added - removed:+d}")
 
     concepts, config = load_concepts(root, a.config)
     if config is None:
@@ -201,12 +258,10 @@ def cmd_delta(a):
                 removed += line[:1] == "D"
         else:
             pattern = re.compile(c["line"])
-            for line in git(root, "diff", "-U0", "--no-color", "--no-renames", span, "--", *specs).splitlines():
-                if line.startswith(("+++", "---")):
-                    continue
-                if line[:1] in "+-" and pattern.search(line[1:]):
-                    added += line[0] == "+"
-                    removed += line[0] == "-"
+            for sign, text in changed_lines(root, span, *specs):
+                if pattern.search(text):
+                    added += sign == "+"
+                    removed += sign == "-"
         print(f"    {c['name']:<20} +{added:<6} -{removed:<6} net {added - removed:+d}")
     return 0
 
@@ -229,11 +284,16 @@ def cmd_stats(a):
     when = lambda ms: datetime.datetime.fromtimestamp(ms / 1000).strftime("%Y-%m-%d %H:%M") if ms else "open"
     print(f"team {name} [{template}] {tid}: {when(created)} -> {when(closed)}")
 
-    print("members:")
-    for role, harness, model, n in con.execute(
-            "select coalesce(role, '-'), coalesce(harness, '?'), coalesce(model, '?'), count(*) from participants"
-            " where team_id = ? group by 1, 2, 3 order by 4 desc", (tid,)):
-        print(f"  {n:>4}  {role:<12} {harness:<6} {model}")
+    print("members (handbacks they sent, reworks they got):")
+    for role, harness, model, n, back, rework in con.execute(
+            "select role, harness, model, count(*), sum(back), sum(rework) from ("
+            " select coalesce(role, '-') role, coalesce(harness, '?') harness, coalesce(model, '?') model,"
+            " (select count(*) from messages m where m.from_id = p.id and m.cc_of is null"
+            "  and m.kind in ('handback', 'candidate')) back,"
+            " (select count(*) from messages m where m.to_id = p.id and m.cc_of is null"
+            "  and m.kind in ('rework', 'reject')) rework"
+            " from participants p where team_id = ?) group by 1, 2, 3 order by 4 desc", (tid,)):
+        print(f"  {n:>4}  {role:<12} {harness:<6} {model:<36} handback {back:<4} rework {rework}")
 
     kinds = dict(con.execute(
         "select coalesce(kind, '(none)'), count(*) from messages where team_id = ? and cc_of is null"
@@ -257,12 +317,18 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     v = sub.add_parser("verify", help="run a check and write a receipt bound to the code it ran on")
     v.add_argument("--name", help="the check's name in the receipt (default: from the command)")
+    v.add_argument("--kind", choices=["test", "runtime", "analysis"], default="test",
+                   help="what it proves: test (a suite), runtime (drives the journey on a running build), analysis")
     v.add_argument("--input", action="append", default=[], help="an ignored file the check reads (repeatable)")
+    v.add_argument("--artifact", action="append", default=[],
+                   help="a file the check leaves (screenshot, trace), kept with the receipt (repeatable)")
+    v.add_argument("--unverified", action="append", default=[], help="scope the check did not reach (repeatable)")
     v.add_argument("--timeout", type=float, default=3600, help="seconds (default 3600)")
     v.add_argument("--cwd", default=".", help="where to run the check (default: here)")
     v.add_argument("command", nargs=argparse.REMAINDER, help="-- then the check, run without a shell")
     r = sub.add_parser("recheck", help="refuse a receipt that is not PASS or whose code has changed since")
     r.add_argument("receipt")
+    r.add_argument("--head", help="the commit you accept: refuse unless the check ran on it with nothing uncommitted")
     d = sub.add_parser("delta", help="files, lines and concepts added and removed between two commits")
     d.add_argument("range", help="BASE..HEAD, or BASE for BASE..HEAD")
     d.add_argument("--config", help="concept patterns (default: .litter.json at the repository root)")

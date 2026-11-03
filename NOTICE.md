@@ -4,8 +4,8 @@
 |---|---|---|
 | `templates/litter/manifest.yaml`, `templates/litter/prompts/*.md` | piggery `manifests/slp.yaml`, `manifests/prompts/slp/*.md`, github.com/sting8k/piggery (v0.11.2) | text adapted: the brake, receipts, finding labels and the reviewer added; MIT notice below |
 | `rules/litter-law.md` | vhlam.com: "Bàn về multi-agent orchestration và mô hình SLP", "10 Anti Pattern kinh điển khi làm việc với Coding Agent" | ideas only, own wording |
-| `tools/litter.py` receipts, `recheck` | alliance-work (github.com/haohao3k/alliance-work): candidate-bound verification reports | idea only, own code; the repository has no license |
-| finding labels, "a skill only for a failure seen twice" | seatwork (github.com/sting9k/seatwork) | ideas only, own wording; the repository has no license |
+| `tools/litter.py` receipts, `recheck`, `--kind`, `--artifact`, `--unverified`, `recheck --head`; laws 8, 9 (claims have a scope, retries need a reason), the thin end-to-end journey first, the retro's failure and non-trigger case | alliance-work v0.1.18 (github.com/haohao3k/alliance-work): candidate-bound verification reports and acceptance, engineering laws, operating contract, learn-from-failure | ideas only, own code and wording; the repository has no license |
+| finding labels, "a skill only for a failure seen twice", four evidence lists, the `decision-needed` shape, handback rework triggers | seatwork (github.com/sting9k/seatwork), as vendored in alliance-work | ideas only, own wording; the repository has no license |
 
 ## piggery: MIT License
 

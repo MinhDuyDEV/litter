@@ -13,15 +13,16 @@ workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, br
    là context và phương án đang thử.
 2. **Phanh trước khi làm**: Lead đọc code rồi gửi `plan` gồm lộ trình ngắn nhất, thứ sẽ xoá, số khái
    niệm mới so với ngân sách, và check chứng minh. Chưa có `go` của Supervisor thì không ai được viết code.
-3. **Xong là có biên nhận**: `litter verify` ghi lại check đã PASS trên đúng code; `litter recheck` từ
-   chối biên nhận nếu code đổi sau đó. Finding chỉ có ba nhãn `fix-now / known / drop`, và chỉ bạn được
-   mở issue.
+3. **Xong là có biên nhận**: `litter verify` ghi lại check đã PASS trên đúng code và loại bằng chứng của
+   nó (`test`, `runtime`, `analysis`); `litter recheck --head <commit>` từ chối biên nhận không chạy trên
+   đúng commit được giao. Hành trình chỉ được báo là chạy khi có biên nhận `runtime` (hoặc bạn tự đi thử).
+   Finding chỉ có ba nhãn `fix-now / known / drop`, và chỉ bạn được mở issue.
 
 ## Luồng
 
 ```text
 Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
-        │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate
+        │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate · Unknowns
         └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
              │   └─ note khi đổi hướng ──▶ Supervisor ghi vào journal (~/.litter/journal/<repo>.md)
              ├─ peer  ×≤2  (làm cùng Lead, một scope, worktree riêng khi đụng chung file)
@@ -72,13 +73,22 @@ sau một lúc vắng, nó báo cáo từ đó.
 ```bash
 litter verify -- pnpm test                    # chạy không qua shell; in "<VERDICT> <receipt>"; exit 0 chỉ khi PASS
 litter verify --input .env.local --name e2e -- nx run api:e2e
-litter recheck ~/.litter/receipts/<repo>/<…>.json   # REFUSED nếu không PASS, HEAD đã đổi, cây đã đổi, input hoặc log đã đổi
-litter delta origin/develop                   # file, dòng docs/tests/code, khái niệm thêm/bớt
-litter stats <team>                           # thành viên, mail theo kind, rework và review trên mỗi handback
+litter verify --kind runtime --artifact out/journey.png --unverified 'chưa thử Safari' -- node e2e/journey.mjs
+litter recheck ~/.litter/receipts/<repo>/<…>.json   # REFUSED nếu không PASS, HEAD đã đổi, cây đã đổi, input, log hoặc artifact đã đổi
+litter recheck <receipt> --head <commit>      # khi nghiệm thu: REFUSED nếu check không chạy trên đúng commit đó với cây sạch
+litter delta origin/develop                   # file, dòng docs/tests/code, marker TEMPORARY:, khái niệm thêm/bớt
+litter stats <team>                           # thành viên (handback gửi, rework nhận, theo model), mail theo kind, tỉ lệ trên mỗi handback
 ```
 
-- Verdict có bốn loại: `PASS`, `FAIL`, `BLOCKED` (không chạy được hoặc quá thời gian), `STALE` (code đổi
-  trong lúc check chạy).
+- Verdict có bốn loại: `PASS`, `FAIL`, `BLOCKED` (không chạy được, quá thời gian, hoặc không để lại
+  artifact đã hứa), `STALE` (code đổi trong lúc check chạy).
+- `--kind` nói biên nhận chứng minh gì: `test` (mặc định, một bộ test), `runtime` (check lái hành trình trên
+  bản build đang chạy), `analysis` (đọc hoặc đo). Suite xanh không phải hành trình chạy. `--unverified`
+  ghi phần check không chạm tới; `recheck` in lại cả hai.
+- `--artifact` (screenshot, trace) được chép vào cạnh biên nhận và băm, nên lần chạy sau ghi đè file gốc
+  cũng không đổi biên nhận; sửa bản đã chép thì `recheck` từ chối.
+- `--head <commit>` chỉ nhận biên nhận chạy với cây sạch đúng trên commit đó, kể cả khi worktree đã đi
+  tiếp; biên nhận chạy trên thay đổi chưa commit không chứng minh commit nào.
 - Biên nhận gắn với HEAD, mọi thay đổi trên file tracked, mọi file untracked mà git không ignore, và các
   file `--input`. File bị ignore khác, service bên ngoài và dependency thì **không** nằm trong biên nhận:
   nếu check đọc chúng thì khai bằng `--input`.
