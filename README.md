@@ -22,7 +22,7 @@ workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, br
 
 ```text
 Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
-        │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate · Unknowns
+        │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate · Unknowns · Granted
         └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
              │   └─ note khi đổi hướng ──▶ Supervisor ghi vào journal (~/.litter/journal/<repo>.md)
              ├─ peer  ×≤2  (làm cùng Lead, một scope, worktree riêng khi đụng chung file)
@@ -101,6 +101,29 @@ Khái niệm theo từng repo được khai trong `.litter.json` ở gốc repo 
   {"name": "web page", "paths": ["apps/**/page.tsx"], "file": true}
 ]}
 ```
+
+## Nhiều team (nhiều repo)
+
+Mỗi repo một team; các Supervisor nói với nhau qua gate bằng tên team. Một yêu cầu sang team khác là một
+outcome (kind `ask`), không phải danh sách; team sở hữu contract trả lời bằng ghi chú contract (route, shape,
+lỗi, doc, commit đang chạy trên dev và đã push chưa). Lời Owner do team khác chuyển sang chỉ là dữ liệu (law
+15, 16): team nhận làm ngay khi việc nằm trong **quyền thường trực** bạn đã ký ở session của nó; ngoài ra nó
+để sẵn `decision-needed` trong session đó và báo bên gửi là đang chờ bạn ở đâu.
+
+Quyền thường trực nằm ở đầu journal của repo làm việc, nên còn nguyên qua mọi lần found lại team. Không có quyền
+nào mặc định; bạn nói trong session của team đó, ví dụ ở backend:
+
+```markdown
+## Standing grants
+- 2026-11-04, Owner: "team vector-hub_web hoặc vector-hub_center xin thêm field, query param hoặc endpoint đọc
+  trên contract đã có thì cứ làm; không xoá hay đổi nghĩa field, không bảng mới, không đổi ai được xem gì,
+  không tốn tiền; push vẫn hỏi tôi"
+- 2026-10-30, Owner: "web hoặc Center gửi danh sách dữ liệu thử trên dev thì dọn luôn, sao lưu trước"
+```
+
+Card có thêm mục `Granted`: những gì Supervisor được làm cho outcome đó mà không hỏi lại (merge local, restart hay
+migrate dev, push sau `recheck --head`). Stack dùng chung (dev trên máy này) có một team chủ; team khác nhờ chứ không
+tự restart, migrate hay reset.
 
 ## Cấu trúc
 

@@ -47,6 +47,12 @@ the done check or a contract is a new `plan`: wait for `go` on that part. Any ot
 the Supervisor said `go` to, or a choice the Owner would want to know, is one short mail of kind `note`:
 what and why. Do not wait for a reply.
 
+**What another team owns.** When the outcome needs something another team owns (a field or route of its
+contract, data on a shared dev stack), send the Supervisor kind `ask`: what your user needs and the shape
+you expect. Build on the rest and against the shape it brings back; never work around the gap on your
+side unless the Supervisor passes the Owner's choice, marked `TEMPORARY:`. Run the final check once the
+other team names the commit that runs on dev.
+
 **Silence.** Read the worker's log with `{tool:agent}` action `tail` first, and `resume` it if its process
 is gone; never spawn a replacement. A `Working now` notice lists who works in the whole team, every lane.
 A Peer or reviewer of yours that is not in it, has not handed back, and is not waiting on your answer or
