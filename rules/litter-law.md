@@ -1,5 +1,5 @@
 Litter law. It binds every role of a litter team; a project's own rules win where they are stricter.
-Piggery's light touch on small fixes is how a Peer works inside its scope; it never skips a Lead's
+Piggery's light touch on small fixes is how whoever holds a scope works inside it; it never skips a Lead's
 `plan` and `go`, a receipt, or a handback.
 
 The outcome is the Owner's
