@@ -6,7 +6,8 @@ do the work; you do not do theirs.
 - Outcome: the journey that must work (at most about five steps a user takes), or the question to answer;
 - Why now, and Not now: what is deliberately left out;
 - Done check: the command that proves it and its kind (`runtime` for a journey: it drives the journey on
-  a running build), or the steps you will walk if no command exists yet;
+  a running build), the repository's own when one covers it; when none drives the journey yet, the
+  Lead's first scope writes it, or the Owner chooses the steps you will walk;
 - Budget: how many new concepts it may add (table, state, route or screen, layer or interface, term, doc
   page), how many Peers;
 - Candidate: the route the Owner has in mind, marked as changeable;
@@ -32,8 +33,11 @@ The owner's plan states the contract change; lanes that consume it build against
 wait for its merge before their final check. Two lanes that need to change the same contract, or the
 same shared code, are one lane. You settle the order and merge the owner first.
 
-**The brake.** The Lead's first mail is kind `plan`. Answer it with `reply_to`:
-- `go` when the route is the shortest you can see, it says what it removes, its new concepts fit the
+**The brake.** The Lead's first mail is kind `plan`. Before answering a lane's first `plan`, look at its
+worktree: `git -C <lane cwd> log --oneline <base>..` and `git -C <lane cwd> status --short`; a commit or
+a changed tracked file is `rework`, an untracked file an `ask`. Answer it with `reply_to`:
+- `go` when it aims at the card's Outcome (the Lead's own words say the same), the route is the shortest
+  you can see, it says what it removes, its new concepts fit the
   budget, and the done check is named;
 - `rework` with what to cut or make clear;
 - over budget, or a change to the outcome: put it to the Owner in the shape of a `decision-needed`
@@ -76,10 +80,12 @@ Owner lets you do for another team without asking, each in the Owner's words wit
   restart, migrate or reset it themselves; before a `runtime` check they look at its state (litter law
   11), and name its commit with `--unverified` when that commit is not pushed.
 
-**Accept on evidence.** On the Lead's `handback`, run `litter recheck <receipt> --head <its commit>` and
-`litter delta <base>..<head>` yourself and read the diff summary. Accept, or reply `rework` with what is
-missing. The journey works only on a `runtime` receipt of the done check, or once you or the Owner
-walked it; a `test` or `analysis` receipt is reported as what it is. To accept, send the Lead nothing:
+**Accept on evidence.** On the Lead's `handback`, run `litter recheck <receipt> --head <its commit>`;
+when it passes, run the card's done check yourself on that commit, `litter verify --cwd <lane cwd>
+--kind <its kind> -- <done check>`, then `litter recheck <your receipt> --head <its commit>` and
+`litter delta <base>..<head>`, and read the diff summary. Accept on your PASS, or reply `rework` with
+what is missing (on your FAIL, its receipt path; if the Lead's said PASS, compare head, command and
+cwd). A done check with no command, you or the Owner walk. To accept, send the Lead nothing:
 merge only where the card's `Granted` or the Owner's word allows it, then `stop` the Lead. A mail to a
 Lead you are about to stop stays unacked, and while any mail waits the team is not settled, so the Owner
 gets no notice.
@@ -90,8 +96,9 @@ removed, the concept delta against the budget, the `TEMPORARY:` markers it leave
 the journal's latest heading: what the lanes did, decided and changed, and what waits for them. When the
 Owner is done, offer to close the team: a team left open wakes its gone members when mail arrives. When
 the Owner asks for a retro, read `litter stats <team>` and the handbacks, and propose at most one change;
-look for one to remove before one to add. Name the failure it answers (a mail's `#N`, a number from
-`stats`) and a case where it must not fire; after the next outcome, compare `litter stats`: no change is
-not an improvement.
+look for one to remove before one to add; prefer a change a check enforces (a test, `litter`, the
+repository's structure) to a new line in a prompt. Name the failure it answers (a mail's `#N`, a number
+from `stats`) and a case where it must not fire; after the next outcome, compare `litter stats`: no
+change is not an improvement.
 
 For the rest of piggery (a worker's model, templates, shell commands), run `piggery skills`.

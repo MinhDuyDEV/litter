@@ -142,8 +142,8 @@ install.sh
 - **Chưa chạy với một team thật.** Cổng nghiệm thu là một outcome thật đi trọn từ card tới biên nhận,
   rồi so `litter stats` với lần chạy workroom trên vector-hub: rework 0.29 và review 1.05 trên mỗi
   handback, 216/654 mail không có kind, 58 ack.
-- "Chỉ đọc" của reviewer và "chưa có go thì chưa viết code" là luật trong prompt; piggery không thể
-  cưỡng chế việc ghi file.
+- Supervisor xem worktree của lane trước `go` đầu tiên (log và status) nên phát hiện code viết trước `go`,
+  nhưng không chặn được việc ghi file; "chỉ đọc" của reviewer vẫn chỉ là luật trong prompt.
 - `stats` đọc thẳng schema nội bộ của `~/.piggery/piggery.db`, nên có thể hỏng khi piggery đổi schema.
 - Worker cần `litter` trên PATH.
 

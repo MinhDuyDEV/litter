@@ -42,7 +42,9 @@ Proof
    suite is reported as a passing suite. Scope a check did not reach goes in `--unverified`; a check not
    run is named as not run.
 10. A check is passed by changing the code, never the check. A new test fails without the change. A bug
-    fix starts by reproducing the bug the way a user meets it and ends with that path passing.
+    fix starts by reproducing the bug the way a user meets it, committed first with its `litter verify`
+    FAIL receipt (rechecked with `--head`, it is refused only for its verdict), and ends with the same
+    check passing on the fix; the handback gives both receipts.
 11. State as fact only what a read, a run or a mail showed you; a mail shows what its sender said, not the
     state it describes, so check that state before you act on it. A number (a time, a size, a rate) is
     evidence only with its conditions: the same workload, measured the same way, on a machine you checked
