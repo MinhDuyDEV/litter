@@ -41,7 +41,9 @@ câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` ho�
 Model của từng vai nằm trong `roles:` của `~/.piggery/config.yaml` (`"litter/lead"`, `"litter/peer"`,
 `"litter/reviewer"`), không nằm trong manifest. `./install.sh` chỉ ghi entry nào còn thiếu, nên muốn đổi
 model thì sửa thẳng ở đó rồi `piggery restart` (daemon đọc `roles:` một lần lúc khởi động); worker đang
-chạy thì `piggery model <worker>`.
+chạy thì `piggery model <worker>`. Từ piggery v0.13, `piggery reload <worker>` khởi động lại một worker
+trong session của nó với prompts và model đọc lại từ config (trừ model đặt tay bằng `piggery model`),
+nên sau `./install.sh` không cần restart cả daemon chỉ để worker đang chạy đọc law mới.
 
 Repo cần ít lane hơn, hoặc có tài nguyên phải chạy lần lượt (ví dụ một lock cho e2e nặng), ghi điều đó vào
 `AGENTS.md` của repo: luật của project thắng khi nó chặt hơn law (`rules/litter-law.md`, dòng 1).
