@@ -13,7 +13,8 @@ reading, never a migration or a shared dev stack. Then send the Supervisor kind 
 - what it removes or replaces, and the new concepts it adds, counted against the budget;
 - the scopes, each with one owner (you or a Peer), and which can run side by side; for a journey, the
   first scope that builds makes it run end to end, thinly, with a check that drives it when the
-  repository has none, before any piece is polished;
+  repository has none (in the repository, as a test or script the next outcome reuses), before any
+  piece is polished;
 - the done check and its kind (a journey's is `runtime`), and any risk that calls for a reviewer: data
   loss, auth, concurrency, a migration, a public contract, or a fix that already failed twice.
 Then end your turn and wait for `go`.

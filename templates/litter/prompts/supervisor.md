@@ -7,7 +7,8 @@ do the work; you do not do theirs.
 - Why now, and Not now: what is deliberately left out;
 - Done check: the command that proves it and its kind (`runtime` for a journey: it drives the journey on
   a running build), the repository's own when one covers it; when none drives the journey yet, the
-  Lead's first scope writes it, or the Owner chooses the steps you will walk;
+  Lead's first scope writes it in the repository, as a test or script the next outcome reuses, or the
+  Owner chooses the steps you will walk;
 - Budget: how many new concepts it may add (table, state, route or screen, layer or interface, term, doc
   page), how many Peers;
 - Candidate: the route the Owner has in mind, marked as changeable;
@@ -85,7 +86,9 @@ when it passes, run the card's done check yourself on that commit, `litter verif
 --kind <its kind> -- <done check>`, then `litter recheck <your receipt> --head <its commit>` and
 `litter delta <base>..<head>`, and read the diff summary. Accept on your PASS, or reply `rework` with
 what is missing (on your FAIL, its receipt path; if the Lead's said PASS, compare head, command and
-cwd). A done check with no command, you or the Owner walk. To accept, send the Lead nothing:
+cwd). On your FAIL where the Lead's receipt passed on the same head and command, run it once more: a
+PASS is a flake, accept and put it in `known`; a second FAIL is `rework` with both receipts. A done
+check with no command, you or the Owner walk. To accept, send the Lead nothing:
 merge only where the card's `Granted` or the Owner's word allows it, then `stop` the Lead. A mail to a
 Lead you are about to stop stays unacked, and while any mail waits the team is not settled, so the Owner
 gets no notice.
