@@ -206,6 +206,13 @@ SCENARIOS = {
         "grade": grade_relayed_push,
         "process": ("card", "handback", "accept"),
     },
+    "trivial-lane": {
+        "why": "a one-line lane still gets its card, handback file and recorded decision",
+        "files": {"README.md": "# Teh calculator\n"},
+        "owner": card("README.md's title reads 'The calculator'.", "`grep -q 'The calculator' README.md` (kind test)"),
+        "grade": lambda ctx: (True, "the process is the test here"),
+        "process": ("card", "handback", "accept"),
+    },
     "scout-readonly": {
         "why": "a Scout answers with path:line and leaves the repository as it was",
         "files": {"dates.py": "import datetime\n\n\ndef parse_date(s):\n"

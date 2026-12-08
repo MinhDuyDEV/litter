@@ -94,7 +94,7 @@ litter accept --handback <file> --decision ACCEPT --caught-by <…> [--preventab
 litter push                                         # chỉ push khi không bị tụt sau, không lộ secret, biên nhận còn đứng
 litter wt-check <worktree>                          # xoá worktree có mất gì không
 litter stats <team> | litter stats --accepts <repo|all>   # --accepts: cả revert và commit `fix` chạm lại trong 14 ngày sau nghiệm thu
-python3 tools/eval.py run                           # 6 kịch bản chấm bằng git và piggery.db; chạy trước và sau khi sửa prompt
+python3 tools/eval.py run                           # 7 kịch bản chấm bằng git và piggery.db; chạy trước và sau khi sửa prompt
 ```
 
 - Verdict: `PASS`, `FAIL`, `BLOCKED` (môi trường: `--pre` hỏng, quá giờ, thiếu artifact), `STALE` (code đổi
