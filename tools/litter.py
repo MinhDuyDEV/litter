@@ -816,12 +816,13 @@ def cmd_push(a):
             problems.append(f"{a.remote}/{branch} has commits HEAD lacks: merge it, run the gate again, then push")
     outgoing = git(root, "rev-list", head, "--not", f"--remotes={a.remote}").split()
     lines, path = [], ""
-    if outgoing:
-        for line in git(root, "log", "-p", "--format=", "--no-color", "--no-ext-diff", *outgoing).splitlines():
-            if line.startswith("+++ b/"):
-                path = line[6:]
-            elif line.startswith("+") and not line.startswith("+++"):
-                lines.append((path, line[1:]))
+    # the commits the remote lacks, not their history: what the remote already has goes nowhere
+    for line in git(root, "log", "-p", "--format=", "--no-color", "--no-ext-diff", head, "--not",
+                    f"--remotes={a.remote}").splitlines():
+        if line.startswith("+++ b/"):
+            path = line[6:]
+        elif line.startswith("+") and not line.startswith("+++"):
+            lines.append((path, line[1:]))
     hits = secret_hits(lines, a.allow)
     if hits:
         problems.append("what goes holds a secret: " + "; ".join(hits[:5]))

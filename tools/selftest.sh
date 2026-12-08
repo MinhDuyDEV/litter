@@ -179,13 +179,17 @@ branch=$(git rev-parse --abbrev-ref HEAD)
 python3 "$L" push --granted "" >/dev/null 2>&1 && fail "a push without the Owner's words"
 python3 "$L" push --granted "Owner: push it" --receipt "$done_receipt" >/dev/null || fail "a clean push with a receipt for HEAD"
 [ "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)" ] || fail "the remote must name HEAD"
+printf 'aws = AKIA%s\n' ABCDEFGHIJKLMNOQ > cleared.txt && git add cleared.txt && git commit -qm cleared
+python3 "$L" push --granted "Owner: push it" --allow 'AKIA' >/dev/null || fail "a push of a line the Owner cleared"
+echo clean > clean.txt && git add clean.txt && git commit -qm clean
+python3 "$L" push --granted "Owner: push it" >/dev/null || fail "a push refused for a line the remote already has"
 printf 'aws = AKIA%s\n' ABCDEFGHIJKLMNOP > key.txt && git add key.txt && git commit -qm key
 python3 "$L" push --granted "Owner: push it" >/dev/null && fail "a push that sends an AWS key"
 git reset -q --hard HEAD~1
 git clone -q "$T/remote.git" "$T/clone" && git -C "$T/clone" -c user.email=s@l -c user.name=s commit -q --allow-empty -m ahead
 git -C "$T/clone" push -q origin HEAD
 python3 "$L" push --granted "Owner: push it" >/dev/null && fail "a push while the remote has commits HEAD lacks"
-ok "push refuses no grant, a secret and a remote ahead; it checks the remote names HEAD"
+ok "push refuses no grant, a secret and a remote ahead, and reads only what goes; it checks the remote names HEAD"
 
 printf 'node_modules/\n' >> .gitignore && git commit -qam ignore
 git worktree add -q "$T/wt" -b wt-branch
