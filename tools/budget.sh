@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The prompts stay small: every instruction added makes the others less likely to be followed. Each file has
 # a word ceiling that only ever goes down (lower it here when a file shrinks); the five files litter had
-# before the Director and the Scout share a ceiling of 4,104 words, what they held on 2026-12-08.
+# before the Director and the Scout share a ceiling, lowered as checks took over what prose said.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() { echo "budget FAIL: $*" >&2; exit 1; }
@@ -11,9 +11,9 @@ ceiling() {  # file, ceiling
   local n; n=$(words "$1")
   [ "$n" -le "$2" ] || fail "$1 has $n words, its ceiling is $2: remove before you add"
 }
-ceiling rules/litter-law.md 1014
-ceiling templates/litter/prompts/supervisor.md 1500
-ceiling templates/litter/prompts/lead.md 1000
+ceiling rules/litter-law.md 1012
+ceiling templates/litter/prompts/supervisor.md 1486
+ceiling templates/litter/prompts/lead.md 977
 ceiling templates/litter/prompts/peer.md 320
 ceiling templates/litter/prompts/reviewer.md 285
 ceiling templates/litter/prompts/scout.md 310
@@ -22,7 +22,7 @@ total=0
 for f in rules/litter-law.md templates/litter/prompts/{supervisor,lead,peer,reviewer}.md; do
   total=$((total + $(words "$f")))
 done
-[ "$total" -le 4104 ] || fail "law + supervisor + lead + peer + reviewer = $total words, over 4104"
+[ "$total" -le 4072 ] || fail "law + supervisor + lead + peer + reviewer = $total words, over 4072"
 
 cmp -s templates/litter/prompts/scout.md templates/litter-director/prompts/scout.md ||
   fail "templates/litter-director/prompts/scout.md must be a copy of templates/litter/prompts/scout.md"
@@ -40,4 +40,4 @@ for d in skills/*/; do
   desc=$(sed -n 's/^description: //p' "$s")
   [ -n "$desc" ] && [ "${#desc}" -le 1024 ] || fail "$s: description missing or over 1024 characters"
 done
-echo "budget: law+roles $total/4104 words; every prompt and skill under its ceiling"
+echo "budget: law+roles $total/4072 words; every prompt and skill under its ceiling"

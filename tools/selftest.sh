@@ -191,6 +191,53 @@ git -C "$T/wt" commit -q --allow-empty -m local
 python3 "$L" wt-check "$T/wt" --target "$branch" >/dev/null && fail "a worktree with a commit the target lacks"
 ok "wt-check refuses a worktree that would lose ignored files or commits"
 
+git init -q "$T/r2" && cd "$T/r2"
+git config user.email selftest@litter && git config user.name selftest
+printf 'node_modules/\n' > .gitignore && mkdir -p node_modules tests && echo dep > node_modules/dep.js
+echo old > app.txt && git add . && git commit -qm init
+b2=$(git rev-parse HEAD)
+echo new > app.txt && printf 'x = 1  # type: ignore\n' > lib.py
+printf '#!/bin/sh\ntest -f node_modules/dep.js && grep -q new app.txt\n' > tests/new.sh
+printf '#!/bin/sh\ntest -f node_modules/dep.js && grep -q . app.txt\n' > tests/old.sh
+git add . && git commit -qm feature
+h2=$(git rev-parse HEAD)
+set -- $(verify --name new --fails-at "$b2" -- sh tests/new.sh)
+[ "$1" = PASS ] || fail "a new test that fails without the change must PASS --fails-at, got $1"
+python3 "$L" recheck "$2" | grep -q 'FAILs on the behaviour; tests copied in: tests/new.sh' || fail "recheck must show the run without the change"
+set -- $(verify --name old --fails-at "$b2" -- sh tests/old.sh)
+[ "$1" = FAIL ] || fail "a test that passes without the change (its dependencies borrowed) must FAIL --fails-at, got $1"
+ok "--fails-at: a test proves a change only when it fails without it"
+
+set -- $(verify --name plain -- sh tests/new.sh); first=$2
+out=$(python3 "$L" verify --name plain -- sh tests/new.sh)
+grep -q '^--- reused' <<<"$out" && [ "$(tail -1 <<<"$out")" = "PASS $first" ] || fail "an identical PASS must be reused: $out"
+set -- $(verify --name plain --again 'flake count' -- sh tests/new.sh)
+[ "$2" != "$first" ] || fail "--again must run the check anew"
+set -- $(verify --name plain --kind runtime -- sh tests/new.sh); r1=$2
+set -- $(verify --name plain --kind runtime -- sh tests/new.sh)
+[ "$2" != "$r1" ] || fail "a runtime check must always run"
+ok "an identical PASS that still holds is reused; --again and runtime checks run anew"
+
+out=$(python3 "$L" delta "$b2")
+grep -Eq 'check suppressions +\+1 +-0 ' <<<"$out" && grep -q '+ lib.py: x = 1' <<<"$out" || fail "delta must show the suppression: $out"
+printf -- '---\nlane: L2\nround: 1\nstatus: completed\nbase: %s\nhead: %s\ncwd: %s\n---\n## Done\n- D1: met — receipt: %s\n## Changed\n- app.txt\n- lib.py\n- tests/*\n## Verified\nD1\n## Untested\nnone\n## Failed\nnone\n## Unknown\nnone\n' \
+  "$b2" "$h2" "$T/r2" "$first" > "$T/hb2.md"
+python3 "$L" check-handback "$T/hb2.md" >/dev/null && fail "a suppression the handback does not explain"
+printf '## Suppressions\n- lib.py:1 — the stub has no types yet\n' >> "$T/hb2.md"
+python3 "$L" check-handback "$T/hb2.md" >/dev/null || fail "a suppression the handback explains"
+ok "a lint or type suppression shows in delta and needs its reason in the handback"
+
+python3 "$L" accept --handback "$T/hb2.md" --decision REWORK --caught-by review --preventable-by lint >/dev/null
+python3 "$L" accept --handback "$T/hb2.md" --round 2 --decision ACCEPT --caught-by none >/dev/null
+out=$(python3 "$L" stats --accepts r2)
+grep -q 'a check could have caught it: lint 1' <<<"$out" || fail "stats must count what a check could have caught: $out"
+grep -q 'reverted 0 · touched by a later `fix` commit 0' <<<"$out" || fail "nothing happened after the acceptance yet: $out"
+git revert --no-edit HEAD >/dev/null && echo fixed > app.txt && git commit -qam 'fix: the app text'
+out=$(python3 "$L" stats --accepts r2)
+grep -q 'reverted 1 (L2) · touched by a later `fix` commit 1 (L2)' <<<"$out" || fail "stats must follow a revert and a later fix: $out"
+ok "accept --handback records base and head; stats follows reverts and later fixes"
+cd "$T/repo"
+
 # PATH without piggery: the check must not depend on, or start, a daemon on the machine running selftest
 nopig() { PATH=/usr/bin:/bin "$@"; }
 nopig python3 "$L" director init "$T/hq" >/dev/null || fail "director init"

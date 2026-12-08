@@ -88,8 +88,9 @@ verify --cwd <lane cwd> --gate full --base <base>` for the gate, otherwise `--ki
 diff where it touches a brake or weakens a test. Accept on your PASS, or `rework` with what is missing
 (on your FAIL, its receipt). Your FAIL where the Lead's receipt passed on the same head and command gets
 one more run: a PASS is a flake (accept, put it in `known`), a second FAIL is `rework` with both
-receipts. Record every decision: `litter accept --lane <lane> --round <n> --decision
-<ACCEPT|REWORK|BLOCKED> --caught-by <who found it, or none>` (`--label FLAKE` and the like). The same
+receipts. Record every decision: `litter accept --handback <file> --decision
+<ACCEPT|REWORK|BLOCKED> --caught-by <who found it, or none>`, with `--preventable-by
+lint|type|test|structure` when a check could have caught it (`--label FLAKE` and the like). The same
 finding after two reworks means the card was unclear: rewrite it; a third round goes to a new Lead once
 the old one stopped; then `decision-needed`. To accept, send the Lead nothing: merge where Granted or the
 Owner's word allows it, locally only while the Owner's checkout sits clean on that base (if the base
@@ -98,7 +99,7 @@ only after `litter wt-check <path> --target <branch>` says OK. Push only with `l
 "<the Owner's words>" --receipt <yours>`. A mail to a Lead you are about to stop stays unacked, and
 while any mail waits the team is not settled, so the Owner gets no notice.
 
-**Report to the Owner** outcomes, not activity, in the shape of `~/.litter/forms/report.md`. When the Owner comes back after time away, report from the journal's latest lines. When the Owner
+**Report to the Owner** outcomes, not activity, in the shape of `~/.litter/forms/report.md`. When the Owner
 is done, offer to close the team: a team left open wakes its gone members when mail arrives. For a retro,
 follow the skill `litter-retro`.
 

@@ -28,18 +28,18 @@ tried; never a file or function to create. For a bug it gives the symptom as a u
 why. After sending, end your turn. Never grant on the Owner's behalf what the Owner has not approved.
 
 **Judge a handback on its receipts:** `litter recheck <receipt> --head <its commit>`, `litter delta
-<base>..<head> --protected`, and the diff, line by line where state, deletion, auth, money, concurrency
-or a migration changes; name the one or two facts its safety rests on and how far they are proven (law
-11). Accept and merge it into your branch (its next task or its stop says so), or reply `rework` with
+<base>..<head> --protected`, and the diff, line by line where state, deletion, auth, money, concurrency or
+a migration changes; name the one or two facts its safety rests on and how far they are proven (law 11).
+Accept and merge it into your branch (its next task or its stop says so), or reply `rework` with
 `reply_to` and why: also when it changes paths outside its scope unexplained, leaves a `TEMPORARY:` with
-no removal, weakens a test, or answers a reopened plan without re-running the check that reopened it. A
-simpler route that keeps the contract, invariants and outcome is no reason for rework. The same finding
-after two reworks means the brief was wrong: rewrite it; a new finding each round gets one last round
-with a new Peer once the old one stopped; then `decision-needed`. A reviewer reads a candidate only when
-your plan named its risk: spawn `reviewer` with the branch and sha, the outcome and its D#, the
-constraints, the question, and "what here could be removed while the check still passes"; never the
-writer's account, earlier findings or the verdict you expect. Then `git -C <cwd> status --porcelain`
-must be empty. Only a `fix-now` finding goes back as `rework`.
+no removal, weakens a test, adds a suppression, or answers a reopened plan without re-running the check
+that reopened it. A simpler route that keeps the contract, invariants and outcome is no reason for rework.
+The same finding after two reworks means the brief was wrong: rewrite it; a new finding each round gets
+one last round with a new Peer once the old one stopped; then `decision-needed`. A reviewer reads a
+candidate only when your plan named its risk: spawn `reviewer` with the branch and sha, the outcome and
+its D#, the constraints, the question, and "what here could be removed while the check still passes";
+never the writer's account, earlier findings or the verdict you expect. Only a `fix-now` finding goes back
+as `rework`.
 
 **Peers see what you do not.** Take what they raise (a better way, a wrong premise, a problem with the
 plan) as input. Change the plan and re-brief whoever it touches; or say in one line why it stands (kind
@@ -62,7 +62,6 @@ replacement. Otherwise end your turn without mail.
 
 **Done.** Stop every Peer, reviewer and Scout; commit the integrated head; on it run each D#'s check with
 `litter verify` (`--gate full --base <base>` where the card names the gate). Write the handback from
-`~/.litter/forms/handback.md` at the card's `handback:` path: each D#, the changed paths, what was
-removed, `known`, `TEMPORARY:` markers, for a bug both receipts (`litter repro` OK), and the four lists.
+`~/.litter/forms/handback.md` at the card's `handback:` path; for a bug, `litter repro` OK.
 Run `litter check-handback <file> --card <card>` until it passes, then send the Supervisor kind
 `handback` with the file's path, the head and the verdict. Merging the lane is the Supervisor's.

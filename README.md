@@ -84,14 +84,17 @@ Các form nằm ở `~/.litter/forms/`: `program`, `handback`, `report`, `decisi
 litter verify -- pnpm test                          # in "<VERDICT> <receipt>"; exit 0 chỉ khi PASS
 litter verify --kind runtime --name signup --pre "<doctor>" --artifact out/end.png --unverified 'Safari' -- node e2e/journeys/signup.mjs
 litter verify --cwd ../web --with ../api --kind runtime -- …   # hành trình qua hai repo: biên nhận ghi cả hai HEAD
+litter verify --fails-at <base> -- pnpm test        # PASS chỉ khi test (chép sang base) FAIL ở base: test thật sự bắt được thay đổi
+litter verify --again 'đếm flake' -- pnpm test      # chạy lại dù đã có PASS y hệt (mặc định dùng lại receipt đó)
 litter recheck <receipt> --head <commit>            # REFUSED nếu không PASS hoặc code, input, log, artifact đã đổi
 litter repro <fail-receipt> <pass-receipt>          # bug fix: cùng check, FAIL trước, PASS sau
-litter delta <base>..<head> --protected             # file, dòng, test bị yếu đi, khái niệm, file phanh bị đụng
-litter check-handback <file> --card <card>          # handback khớp git, mỗi D# có biên nhận đúng commit
-litter accept --lane <l> --round <n> --decision ACCEPT --caught-by <…>
+litter delta <base>..<head> --protected             # file, dòng, test bị yếu đi, lệnh tắt lint/type, khái niệm, file phanh
+litter check-handback <file> --card <card>          # handback khớp git, mỗi D# có biên nhận, mỗi suppression có lý do
+litter accept --handback <file> --decision ACCEPT --caught-by <…> [--preventable-by lint|type|test|structure]
 litter push                                         # chỉ push khi không bị tụt sau, không lộ secret, biên nhận còn đứng
 litter wt-check <worktree>                          # xoá worktree có mất gì không
-litter stats <team> | litter stats --accepts <repo|all>
+litter stats <team> | litter stats --accepts <repo|all>   # --accepts: cả revert và commit `fix` chạm lại trong 14 ngày sau nghiệm thu
+python3 tools/eval.py run                           # 6 kịch bản chấm bằng git và piggery.db; chạy trước và sau khi sửa prompt
 ```
 
 - Verdict: `PASS`, `FAIL`, `BLOCKED` (môi trường: `--pre` hỏng, quá giờ, thiếu artifact), `STALE` (code đổi
@@ -100,6 +103,10 @@ litter stats <team> | litter stats --accepts <repo|all>
   hành trình chạy.
 - Biên nhận gắn HEAD, thay đổi trên file tracked, file untracked không bị ignore, file `--input`, và script
   check nằm ngoài repo. Service bên ngoài thì không: khai bằng `--input` hoặc `--pre`.
+- Cùng check, cùng code, đã có PASS còn đứng: `verify` in lại receipt đó thay vì chạy (`--again <lý do>` để
+  chạy lại). Check `runtime` hoặc có `--pre` thì luôn chạy, vì thế giới của nó nằm ngoài digest.
+- `--fails-at <base>` chạy check ở base trong worktree nháp, chép test mới/đổi vào, mượn `node_modules`/`.venv`
+  qua symlink; check vẫn PASS ở base thì verdict là FAIL (test không chứng minh thay đổi).
 
 Khái niệm theo repo khai trong `.litter.json`:
 
@@ -135,6 +142,7 @@ tools/litter.py                    mọi lệnh litter (chỉ stdlib Python)
 tools/selftest.sh                  mỗi lời hứa của litter.py một check
 tools/budget.sh                    trần số từ của từng prompt và skill (chỉ được hạ)
 tools/split-journal.py             tách journal kiểu cũ
+tools/eval.py                      eval cho prompt: repo nháp, session pi thật, chấm tất định
 docs/promoted.md                   mỗi thay đổi rút ra từ retro
 docs/measure.md                    số nền trước bản này và tiêu chí giữ hay bỏ Scout, Director, reviewer GLM
 AGENTS.md                          luật khi sửa chính litter

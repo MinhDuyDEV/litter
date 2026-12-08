@@ -5,12 +5,13 @@ acceptance log and the machine's setup. Standard library only.
 
   litter verify [--name N] [--kind test|runtime|analysis] [--input FILE]... [--artifact FILE]...
                 [--unverified TEXT]... [--timeout S] [--cwd DIR] [--with DIR]... [--pre CMD]
-                (--gate quick|full --base COMMIT | -- CMD ARGS...)
+                [--fails-at COMMIT] [--again WHY] (--gate quick|full --base COMMIT | -- CMD ARGS...)
   litter recheck RECEIPT [--head COMMIT] [--with-head COMMIT]...
   litter repro FAIL_RECEIPT PASS_RECEIPT
   litter delta BASE[..HEAD] [--config FILE] [--protected]
   litter check-handback FILE [--card FILE]
-  litter accept --lane L --round N --decision ACCEPT|REWORK|BLOCKED --caught-by C [--label X]... [--repo R]
+  litter accept (--handback FILE | --lane L --round N) --decision ACCEPT|REWORK|BLOCKED --caught-by C
+                [--preventable-by lint|type|test|structure] [--label X]... [--repo R]
   litter push --granted "OWNER'S WORDS" [--cwd DIR] [--remote R] [--branch B] [--receipt R]... [--allow RE]...
   litter wt-check DIR --target BRANCH
   litter stats TEAM | litter stats --accepts [REPO]
@@ -32,6 +33,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -47,6 +49,12 @@ SKIP = re.compile(r"\b(it|test|describe|context|suite)\.(skip|only|todo|fixme)\b
 SETUP_FAILURE = re.compile(r"command not found|Cannot find module|ModuleNotFoundError|No module named|"
                            r"error TS\d{4}|SyntaxError|ECONNREFUSED|EADDRINUSE|cannot find package|"
                            r"compil(e|ation) (error|failed)|failed to compile|no such file or directory", re.I)
+# a line that turns a lint rule or the type checker off instead of fixing what it found
+SUPPRESS = re.compile(r"eslint-disable|@ts-(ignore|expect-error|nocheck)\b|biome-ignore|#\s*type:\s*ignore|#\s*noqa\b|"
+                      r"pylint:\s*disable|//\s*nolint\b|@SuppressWarnings|#!?\[allow\(|\bas any\b|"
+                      r"\b(istanbul|c8|v8) ignore\b|NOSONAR|rubocop:disable")
+# ignored directories of installed dependencies: a run at another commit borrows them instead of installing
+DEPENDENCY_DIRS = {"node_modules", ".venv", "venv"}
 SECRETS = [  # what a push refuses in the lines it sends
     ("private key", re.compile(r"-----BEGIN (RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY")),
     ("AWS access key", re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b")),
@@ -64,6 +72,8 @@ BRAKES = {"P1": "data, migration, schema", "P2": "auth, secrets", "P3": "public 
 REBUILDABLE = ["node_modules/", "dist/", "build/", ".next/", ".nuxt/", ".turbo/", ".nx/", "coverage/", ".cache/",
                "target/", "__pycache__/", ".venv/", "venv/", ".pytest_cache/", "*.pyc", "*.tsbuildinfo", ".DS_Store"]
 CAUGHT_BY = ["none", "gate", "lead-diff", "review", "supervisor", "director", "owner", "escaped"]
+PREVENTABLE_BY = ["lint", "type", "test", "structure"]
+AFTER_DAYS = 14  # how long after an acceptance a revert or a fix commit still counts against it
 LABELS = ["LOOP", "STALL", "REWORK", "COLLISION", "GAP", "PROXY", "AUTHORITY_LEAK", "GHOST_CAPABILITY",
           "CEREMONY", "FLAKE", "ENV"]
 TESTED_PIGGERY = ["v0.14.0"]
@@ -186,6 +196,56 @@ def run_check(command, cwd, log, timeout):
         return None, error
 
 
+def run_at_base(root, cwd, base, command, inputs, log, timeout):
+    """The check on base with this tree's added and changed test files copied in, in a scratch worktree that
+    borrows the installed dependencies: a test that proves a change fails without it (law 10)."""
+    tmp = Path(tempfile.mkdtemp(prefix="litter-fails-at-"))
+    wt = tmp / "base"
+    git(root, "worktree", "add", "--detach", "--quiet", str(wt), base)
+    try:
+        changed = git(root, "diff", "--name-only", "--no-renames", "--diff-filter=AM", base, "--").splitlines()
+        changed += git(root, "ls-files", "--others", "--exclude-standard").splitlines()
+        copied = sorted(p for p in set(changed) if TEST_PATH.search(p))
+        for p in copied + [os.path.relpath(i, root) for i in inputs if i.startswith(root + os.sep)]:
+            if os.path.isfile(os.path.join(root, p)):
+                (wt / p).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(os.path.join(root, p), wt / p)
+        linked = []
+        for entry in git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").split("\0"):
+            e = entry.rstrip("/")
+            if e and Path(e).name in DEPENDENCY_DIRS and not os.path.lexists(wt / e):
+                (wt / e).parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(os.path.join(root, e), wt / e)
+                linked.append(e)
+        exit_code, error = run_check(command, wt / os.path.relpath(cwd, root), log, timeout)
+    finally:
+        subprocess.run(["git", "-C", root, "worktree", "remove", "--force", str(wt)], capture_output=True)
+        shutil.rmtree(tmp, ignore_errors=True)
+    setup = next((line.strip()[:160] for line in Path(log).read_text(errors="replace").splitlines()
+                  if SETUP_FAILURE.search(line)), None)
+    outcome = "blocked" if error else "passes" if exit_code == 0 else "setup" if setup else "behaviour"
+    return {"base": base, "copied": copied, "linked": linked, "exit": exit_code, "error": error,
+            "outcome": outcome, "line": setup, "log": str(log), "log_sha256": file_digest(log)}
+
+
+def identical_pass(folder, want, artifacts, fails_at):
+    """A PASS receipt of the very same check on the very same code that still holds, if one exists."""
+    for f in sorted(folder.glob("*.json"), reverse=True):
+        text = f.read_text(errors="replace")
+        if want["digest"] not in text:
+            continue
+        try:
+            r = json.loads(text)
+        except ValueError:
+            continue
+        same = ({k: r.get(k) for k in want} == want and r.get("verdict") == "PASS" and not r.get("pre")
+                and [x["from"] for x in r.get("artifacts", [])] == artifacts
+                and (r.get("fails_at") or {}).get("base") == fails_at)
+        if same and not receipt_problems(r):
+            return f, r
+    return None, None
+
+
 def cmd_verify(a):
     command = a.command[1:] if a.command[:1] == ["--"] else a.command
     cwd = os.path.abspath(a.cwd)
@@ -220,6 +280,19 @@ def cmd_verify(a):
         n += 1
         stem = f"{stamp}-{name}-{n}"
     receipt_path, log = folder / f"{stem}.json", folder / f"{stem}.log"
+    fails_at = git(root, "rev-parse", "--verify", a.fails_at + "^{commit}").strip() if a.fails_at else None
+
+    # the same check on the same code again proves nothing new (law 8); a journey's or a doctored check's
+    # world lies outside the digest, so those always run
+    if a.kind != "runtime" and not a.pre and not a.again:
+        want = {"command": command, "cwd": cwd, "kind": a.kind, "digest": before["digest"], "inputs": inputs,
+                "gate": gate, "with": before_with}
+        old_path, old = identical_pass(folder, want, [os.path.abspath(x) for x in a.artifact], fails_at)
+        if old:
+            print(f"--- reused: this check passed on this exact code at {old['started']};"
+                  f" `--again <why>` runs it anew")
+            print(f"PASS {old_path}")
+            return 0
 
     started = time.time()
     exit_code, error, pre = None, None, None
@@ -254,6 +327,15 @@ def cmd_verify(a):
         verdict = "BLOCKED"
     else:
         verdict = "PASS" if exit_code == 0 else "FAIL"
+    base_run = None
+    if fails_at and verdict == "PASS":
+        base_run = run_at_base(root, cwd, fails_at, command, inputs, folder / f"{stem}.fails-at.log", a.timeout)
+        if base_run["outcome"] == "passes":
+            verdict = "FAIL"
+            error = f"it passes on {fails_at[:12]} too, without the change, so it does not prove the change (law 10)"
+        elif base_run["outcome"] == "blocked":
+            verdict = "BLOCKED"
+            error = f"it could not run on {fails_at[:12]}: {base_run['error']}"
 
     receipt = {
         "version": 1, "name": name, "kind": a.kind, "command": command, "cwd": cwd, "inputs": inputs,
@@ -262,7 +344,7 @@ def cmd_verify(a):
         "seconds": round(time.time() - started, 1), "exit": exit_code, "error": error,
         "verdict": verdict, "log": str(log), "log_sha256": file_digest(log),
         "artifacts": artifacts, "unverified": a.unverified, "found_inputs": found, "gate": gate, "pre": pre,
-        "with": before_with,
+        "with": before_with, "fails_at": base_run, "again": a.again,
     }
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
     tail = log.read_bytes().decode(errors="replace").splitlines()[-15:]
@@ -271,6 +353,8 @@ def cmd_verify(a):
         print(f"--- reads {p} (outside the repository: bound to the receipt as an input)")
     for w in before_with:
         print(f"--- with {w['root']} @ {w['head'][:12]}{'' if w['clean'] else ' + uncommitted changes'}")
+    if base_run:
+        print(f"--- on {fails_at[:12]} without the change: {fails_at_text(base_run)}")
     detail = error or f"exit {exit_code}"
     print(f"--- {name} ({a.kind}{', gate ' + a.gate if gate else ''}): {detail}, {receipt['seconds']}s, head "
           f"{before['head'][:12]}{'' if before['clean'] else ' + uncommitted changes'}")
@@ -312,10 +396,19 @@ def receipt_problems(r, want=None, with_heads=()):
         problems.append("the log is missing or changed")
     if r.get("pre") and file_digest(r["pre"]["log"]) != r["pre"].get("log_sha256"):
         problems.append("the precondition's log is missing or changed")
+    if r.get("fails_at") and file_digest(r["fails_at"]["log"]) != r["fails_at"].get("log_sha256"):
+        problems.append("the log of the run without the change is missing or changed")
     for art in r.get("artifacts", []):
         if file_digest(art["path"]) != art["sha256"]:
             problems.append(f"the artifact {art['path']} is missing or changed")
     return problems
+
+
+def fails_at_text(run):
+    what = {"behaviour": "FAILs on the behaviour", "passes": "PASSes (proves nothing about the change)",
+            "blocked": f"could not run ({run['error']})",
+            "setup": f"FAILs on setup, not on an assertion: {run['line']}"}[run["outcome"]]
+    return f"{what}; tests copied in: {', '.join(run['copied']) or 'none'}"
 
 
 def cmd_recheck(a):
@@ -331,6 +424,8 @@ def cmd_recheck(a):
           f" {' '.join(r['command'])}")
     for w in r.get("with", []):
         print(f"  with {w['root']} @ {w['head'][:12]}")
+    if r.get("fails_at"):
+        print(f"  on {r['fails_at']['base'][:12]} without the change: {fails_at_text(r['fails_at'])}")
     for art in r.get("artifacts", []):
         print(f"  artifact {art['path']}")
     for gap in r.get("unverified", []):
@@ -401,6 +496,12 @@ def changed_lines(root, span, *specs):
             yield path, line[0], line[1:]
 
 
+def suppressions_added(root, span):
+    """[(path, line)] for each line span adds that turns a lint rule or the type checker off (docs aside)."""
+    return [(path, text.strip()[:100]) for path, sign, text in changed_lines(root, span)
+            if sign == "+" and not DOC_PATH.search(path) and SUPPRESS.search(text)]
+
+
 def protected_touched(root, span, base):
     """[(brake, path)] for each changed path the .litter.json committed at base protects."""
     touched = []
@@ -435,16 +536,21 @@ def cmd_delta(a):
     print(f"  {'files':<22} +{files['A']:<6} -{files['D']:<6} net {files['A'] - files['D']:+d}")
     for bucket, (added, removed) in lines.items():
         print(f"  {bucket + ' lines':<22} +{added:<6} -{removed:<6} net {added - removed:+d}")
-    temporary, asserts, skips = {"+": 0, "-": 0}, {"+": 0, "-": 0}, []
+    temporary, asserts, suppress, skips = {"+": 0, "-": 0}, {"+": 0, "-": 0}, {"+": 0, "-": 0}, []
     for path, sign, text in changed_lines(root, span):
         temporary[sign] += "TEMPORARY:" in text
+        suppress[sign] += bool(not DOC_PATH.search(path) and SUPPRESS.search(text))
         if TEST_PATH.search(path):
             asserts[sign] += bool(ASSERTION.search(text))
             if sign == "+" and SKIP.search(text):
                 skips.append(f"{path}: {text.strip()[:100]}")
-    for label, counts in (("TEMPORARY: markers", temporary), ("test assertions", asserts)):
+    for label, counts in (("TEMPORARY: markers", temporary), ("test assertions", asserts),
+                          ("check suppressions", suppress)):
         added, removed = counts["+"], counts["-"]
         print(f"  {label:<22} +{added:<6} -{removed:<6} net {added - removed:+d}")
+    # a suppression is a check turned off where it fired: the reason belongs to the handback (law 10)
+    for path, line in suppressions_added(root, span)[:10]:
+        print(f"    + {path}: {line}")
     # what weakens a check without failing it: a skip or an only added, a test file deleted (law 10)
     print(f"  {'skips/only added':<22} {len(skips)}")
     for s in skips[:10]:
@@ -594,8 +700,18 @@ def cmd_check_handback(a):
     for need in ("verified", "untested", "failed", "unknown"):
         if need not in sections:
             problems.append(f"no `## {need.capitalize()}` list (write `none` when it is empty)")
+    named = "\n".join(sections.get("suppressions", []))
+    unexplained = sorted({p for p, _ in suppressions_added(cwd, f"{base}..{head}") if p not in named})
+    if unexplained:
+        problems.append("the diff adds a lint or type suppression that `## Suppressions` does not explain (path:line"
+                        " — why its cause cannot be fixed now): " + ", ".join(unexplained[:10]))
+    added_checks = "\n".join(sections.get("checks added", []))
     for code, path in protected_touched(cwd, f"{base}..{head}", base):
-        warnings.append(f"touches {code} ({BRAKES.get(code, '?')}): {path}: needs the Owner's grant")
+        if code == "P7" and path in added_checks:
+            warnings.append(f"touches P7: {path}: named under Checks added; the Supervisor confirms it only adds"
+                            " a check that passes at head")
+        else:
+            warnings.append(f"touches {code} ({BRAKES.get(code, '?')}): {path}: needs the Owner's grant")
 
     for w in warnings:
         print(f"WARN {w}")
@@ -610,16 +726,30 @@ def repo_name(cwd):
     return Path(git(cwd, "rev-parse", "--show-toplevel").strip()).name
 
 
+def main_root(cwd):
+    """The main checkout of the repository cwd is in, which outlives a lane's worktree."""
+    common = Path(git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir").strip())
+    return str(common.parent if common.name == ".git" else common)
+
+
 def cmd_accept(a):
-    repo = a.repo or repo_name(os.getcwd())
+    front = read_form(a.handback)[0] if a.handback else {}
+    lane, rnd = a.lane or front.get("lane"), a.round or front.get("round")
+    if not lane or not rnd:
+        sys.exit("litter accept: give --handback <file>, or --lane and --round")
+    cwd = front.get("cwd") or os.getcwd()
+    root = main_root(cwd) if os.path.isdir(cwd) and git_code(cwd, "rev-parse", "--git-dir") == 0 else None
+    sha = lambda rev: git(cwd, "rev-parse", "--verify", rev + "^{commit}").strip() if rev and root else rev
+    repo = a.repo or (Path(root).name if root else repo_name(os.getcwd()))
     row = {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "repo": repo,
-           "lane": a.lane, "round": a.round, "decision": a.decision, "caught_by": a.caught_by,
-           "receipt": a.receipt, "head": a.head, "labels": a.label, "note": a.note}
+           "lane": lane, "round": int(rnd), "decision": a.decision, "caught_by": a.caught_by,
+           "preventable_by": a.preventable_by, "receipt": a.receipt, "root": root,
+           "base": sha(front.get("base")), "head": sha(a.head or front.get("head")), "labels": a.label, "note": a.note}
     path = HOME / "accepts" / f"{repo}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a") as f:  # one line per write: two teams of one repository only ever append
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
-    print(f"recorded {a.decision} {a.lane} r{a.round} caught_by={a.caught_by} in {path}")
+    print(f"recorded {a.decision} {lane} r{rnd} caught_by={a.caught_by} in {path}")
     return 0
 
 
@@ -746,10 +876,47 @@ def accept_stats(repo):
     caught = collections.Counter(r["caught_by"] for r in rows if r["caught_by"] != "none")
     if caught:
         print("  caught by: " + " · ".join(f"{k} {v}" for k, v in caught.most_common()))
+    preventable = collections.Counter(r["preventable_by"] for r in rows if r.get("preventable_by"))
+    if preventable:
+        print("  a check could have caught it: " + " · ".join(f"{k} {v}" for k, v in preventable.most_common()))
     labels = collections.Counter(l for r in rows for l in r.get("labels") or [])
     if labels:
         print("  labels: " + " · ".join(f"{k} {v}" for k, v in labels.most_common()))
+    after_acceptance([r for r in rows if r["decision"] == "ACCEPT"])
     return 0
+
+
+def after_acceptance(rows):
+    """What happened to accepted work later, in its repository's HEAD: reverted, or touched by a commit whose
+    subject starts with `fix` (an upper bound: such a fix may mend something else in the same file)."""
+    known = [r for r in rows if r.get("root") and r.get("base") and r.get("head")]
+    if not known:
+        print("  after acceptance: nothing to follow yet (litter accept --handback records base and head)")
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    landed, reverted, fixed, still_open, missing = 0, [], [], 0, 0
+    for r in known:
+        root = r["root"]
+        if not os.path.isdir(root) or git_code(root, "merge-base", "--is-ancestor", r["head"], "HEAD") != 0:
+            missing += 1
+            continue
+        landed += 1
+        until = datetime.datetime.fromisoformat(r["at"]) + datetime.timedelta(days=AFTER_DAYS)
+        still_open += until > now
+        span, window = f"{r['base']}..{r['head']}", [f"--until={until.isoformat()}", f"{r['head']}..HEAD"]
+        mine = set(git(root, "rev-list", span).split())
+        later = git(root, "log", "--format=%b", *window)
+        if mine & set(re.findall(r"This reverts commit ([0-9a-f]{40})", later)):
+            reverted.append(r["lane"])
+        files = git(root, "diff", "--name-only", "--no-renames", span).splitlines()[:1000]
+        if files and any(re.match(r"fix\b", s, re.I) for s in
+                         git(root, "log", "--format=%s", *window, "--", *files).splitlines()):
+            fixed.append(r["lane"])
+    print(f"  after acceptance ({AFTER_DAYS} days, {landed} accepted heads in their repository's HEAD"
+          f"{f', {still_open} still inside the window' if still_open else ''}"
+          f"{f', {missing} not there' if missing else ''}): reverted {len(reverted)}"
+          f"{' (' + ', '.join(reverted) + ')' if reverted else ''} · touched by a later `fix` commit {len(fixed)}"
+          f"{' (' + ', '.join(fixed) + ')' if fixed else ''}")
 
 
 def cmd_stats(a):
@@ -940,6 +1107,10 @@ def main(argv=None):
     v.add_argument("--pre", help="a doctor command run first; when it fails the verdict is BLOCKED, not FAIL")
     v.add_argument("--gate", choices=["quick", "full"], help="run the repository's gate from .litter.json")
     v.add_argument("--base", help="with --gate: the commit whose .litter.json names the gate")
+    v.add_argument("--fails-at", help="also run the check on this commit with the tree's added and changed test "
+                   "files copied in; PASS needs it to fail there (law 10)")
+    v.add_argument("--again", metavar="WHY", help="run even when an identical PASS still holds (a flake count, "
+                   "a service outside the receipt that changed)")
     v.add_argument("command", nargs=argparse.REMAINDER, help="-- then the check, run without a shell")
     r = sub.add_parser("recheck", help="refuse a receipt that is not PASS or whose code has changed since")
     r.add_argument("receipt")
@@ -958,11 +1129,14 @@ def main(argv=None):
     h.add_argument("file")
     h.add_argument("--card", help="the card it answers: its D# must be the handback's")
     ac = sub.add_parser("accept", help="append an acceptance decision to ~/.litter/accepts/<repo>.jsonl")
-    ac.add_argument("--lane", required=True)
-    ac.add_argument("--round", type=int, required=True)
+    ac.add_argument("--handback", help="the handback file: lane, round, base, head and the repository come from it")
+    ac.add_argument("--lane")
+    ac.add_argument("--round", type=int)
     ac.add_argument("--decision", required=True, choices=["ACCEPT", "REWORK", "BLOCKED"])
     ac.add_argument("--caught-by", required=True, choices=CAUGHT_BY,
                     help="who found what this decision is about (none on a clean accept)")
+    ac.add_argument("--preventable-by", choices=PREVENTABLE_BY,
+                    help="the deterministic check that could have caught what was found")
     ac.add_argument("--receipt")
     ac.add_argument("--head")
     ac.add_argument("--label", action="append", default=[], choices=LABELS)

@@ -35,7 +35,7 @@ mail it. On a `handback`: `litter check-handback <file> --card <that part's card
 `litter recheck <receipt> --head <head>` for each D# receipt and `litter delta <base>..<head>
 --protected`; and check the shared contract changed only as the program says. Do not run the gates
 again: the Supervisor did. ACCEPT, REWORK (one mail per round, two rounds, then rewrite the part or a
-`decision-needed`) or BLOCKED, recorded with `litter accept --lane <part> --round <n> --decision <…>
+`decision-needed`) or BLOCKED, recorded with `litter accept --handback <file> --lane <part> --decision <…>
 --caught-by <…>` here. An `ask` only the Owner can answer goes into `inbox.md` and to the Owner as a
 `decision-needed`. A reopened contract: wrong premise, a new round for every part that copies it;
 sound, one sentence why; unclear, ask for one failing case.

@@ -28,8 +28,9 @@ failed; fixes named a cause from a symptom, then a second fix followed. Adapted 
    cause (inferred)".
 7. **Fix where it starts** (law 10): never a retry, a sleep, a swallowed error or a special case for the
    failing input. The fix's PASS and the reproduction's FAIL go through `litter repro <fail> <pass>`.
-8. **A flake is a bug** with a cause in timing, data or the environment. Record each run's receipt;
-   count passes and fails on the same head; look at what differs between them (order, time, a shared
+8. **A flake is a bug** with a cause in timing, data or the environment. Record each run's receipt
+   (`litter verify --again "flake count"`: an identical PASS is otherwise reused); count passes and fails
+   on the same head; look at what differs between them (order, time, a shared
    resource, the stack's state) before a fix.
 9. **Stuck after two rounds**: name the measurement that would separate the hypotheses and get it, or ask.
 

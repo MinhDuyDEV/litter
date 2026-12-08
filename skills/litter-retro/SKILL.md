@@ -13,7 +13,7 @@ ladder and `review-comment-to-rule` (MIT); the friction labels come from allianc
 ## Read first
 
 - `litter stats --accepts <repo>` (or `all`): rework per handback, accepted on the first handback,
-  `caught_by`, labels.
+  `caught_by`, what a check could have caught, labels, and what was reverted or fixed after acceptance.
 - The journal with `rg` for the labels (`LOOP`, `STALL`, `REWORK`, `COLLISION`, `GAP`, `PROXY`,
   `AUTHORITY_LEAK`, `GHOST_CAPABILITY`, `CEREMONY`, `FLAKE`, `ENV`), `decisions.md`, the handbacks.
 
@@ -28,7 +28,8 @@ Write it down: what happened, what should have, who caught it (`caught_by`) and 
 2. **A check**: `litter` (selftest first: a case that fails before the change), a test, a hook.
 3. **A line in a skill** a role loads when the situation arises.
 4. **A line in a prompt**: only when nothing above works. Remove one first: `tools/budget.sh` holds each
-   prompt under its word ceiling, and a ceiling only goes down.
+   prompt under its word ceiling, and a ceiling only goes down. Run `python3 tools/eval.py run` before and
+   after: a change that does not raise the pass rate is taken out again.
 5. **A reviewer**: the most expensive rung; only where a question can change a decision.
 
 Before you change anything, write one case where the change must fire and one where it must not. Look for

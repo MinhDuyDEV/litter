@@ -34,4 +34,8 @@ cwd: <absolute path of the lane worktree>
 
 ## Temporary (path:line — TEMPORARY: what removes it)
 
+## Suppressions (path:line — why its cause cannot be fixed now; check-handback fails on one the diff adds and this leaves out)
+
+## Checks added (path — the lint rule, type or test, what it catches; it passes at head, so P7 needs no grant)
+
 ## Reopen / Dependency / Blocked (the layer, the evidence, the simpler route)
