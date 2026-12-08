@@ -86,4 +86,109 @@ grep -Eq 'files +\+3 +-2 ' <<<"$out" || fail "delta must count three added files
 grep -Eq 'TEMPORARY: markers +\+1 +-1 ' <<<"$out" || fail "delta must count one marker added and one removed: $out"
 ok "delta counts concepts, files and TEMPORARY: markers added and removed"
 
+# a check's own script kept outside the repository (under the home directory) is bound like an --input
+mkdir -p "$T/tools" && printf 'exit 0\n' > "$T/tools/check.sh"
+set -- $(HOME="$T" python3 "$L" verify --name outside -- sh -c "sh $T/tools/check.sh" 2>&1 | tail -1)
+[ "$1" = PASS ] && recheck "$2" || fail "a check reading a script outside the repository must PASS"
+printf 'exit 0 # edited\n' > "$T/tools/check.sh"
+recheck "$2" && fail "an edited script outside the repository after the check"
+ok "a script outside the repository that the check names is bound to the receipt"
+
+set -- $(verify --name pre-bad --pre false -- true)
+[ "$1" = BLOCKED ] || fail "a failing --pre must make the verdict BLOCKED, got $1"
+set -- $(verify --name pre-ok --pre true -- false)
+[ "$1" = FAIL ] || fail "a passing --pre must leave the check's own verdict, got $1"
+ok "a failing precondition is BLOCKED, never FAIL"
+
+git init -q "$T/other" && git -C "$T/other" -c user.email=s@l -c user.name=s commit -q --allow-empty -m one
+old=$(git -C "$T/other" rev-parse HEAD)
+set -- $(verify --name with --with "$T/other" -- true); with=$2
+recheck "$with" --head HEAD --with-head "$old" || fail "a receipt with another repository at the named commit"
+git -C "$T/other" -c user.email=s@l -c user.name=s commit -q --allow-empty -m two
+recheck "$with" && fail "the other repository moved after the check"
+recheck "$with" --head HEAD --with-head "$(git -C "$T/other" rev-parse HEAD)" && fail "--with-head another commit"
+set -- $(verify --name with-stale --with "$T/other" -- sh -c "echo x > '$T/other/f'")
+[ "$1" = STALE ] || fail "the other repository changed during the run must be STALE, got $1"
+rm "$T/other/f"
+ok "--with binds another repository's HEAD and tree to the receipt"
+
+printf '{"gate": {"quick": "false"}, "protected": {"P1": ["migrations/**"]}}\n' > .litter.json
+mkdir -p tests migrations
+printf 'expect(a).toBe(1)\nexpect(b).toBe(2)\n' > tests/a.test.js && printf 'x\n' > tests/gone.test.js
+git add . && git commit -qm gate
+gated=$(git rev-parse HEAD)
+printf '{"gate": {"quick": "true"}, "protected": {}}\n' > .litter.json
+printf 'it.skip("a")\nexpect(a).toBe(1)\n' > tests/a.test.js && git rm -q tests/gone.test.js
+printf 'drop table x;\n' > migrations/1.sql
+git add . && git commit -qm loosen
+set -- $(verify --gate quick --base "$gated")
+[ "$1" = FAIL ] || fail "--gate must run the gate as committed at --base, not the loosened one, got $1"
+python3 "$L" verify --gate quick >/dev/null 2>&1 && fail "--gate without --base"
+out=$(python3 "$L" delta "$gated" --protected)
+grep -Eq 'test assertions +\+0 +-1 ' <<<"$out" || fail "delta must count assertions removed: $out"
+grep -Eq 'skips/only added +1' <<<"$out" || fail "delta must list an added skip: $out"
+grep -Eq 'test files deleted +1' <<<"$out" || fail "delta must list a deleted test file: $out"
+grep -q 'P1 (data, migration, schema): migrations/1.sql' <<<"$out" || fail "delta --protected must read the brakes at base: $out"
+ok "--gate and --protected read .litter.json at the base; delta shows weakened tests"
+
+printf '#!/bin/sh\ngrep -q fixed app.txt\n' > tests/check.sh && echo broken > app.txt
+printf '#!/bin/sh\ngrep -q fixed app.txt || { echo "Error: Cannot find module x"; exit 1; }\n' > tests/setup.sh
+git add . && git commit -qm repro
+set -- $(verify --name bug -- sh tests/check.sh); bug=$2
+[ "$1" = FAIL ] || fail "the reproduction must FAIL first, got $1"
+set -- $(verify --name setup -- sh tests/setup.sh); setup=$2
+echo fixed > app.txt && git commit -qam fix
+set -- $(verify --name bug -- sh tests/check.sh); fixed=$2
+python3 "$L" repro "$bug" "$fixed" >/dev/null || fail "a FAIL then a PASS of the same unchanged check"
+set -- $(verify --name setup -- sh tests/setup.sh)
+python3 "$L" repro "$setup" "$2" >/dev/null && fail "a FAIL from setup"
+printf '#!/bin/sh\ntrue\n' > tests/check.sh && git commit -qam weaken
+set -- $(verify --name bug -- sh tests/check.sh)
+python3 "$L" repro "$bug" "$2" >/dev/null && fail "a PASS reached by changing the check"
+ok "repro takes a FAIL then a PASS of the same unchanged check, never a setup failure"
+
+base=$(git rev-parse HEAD~1); head=$(git rev-parse HEAD)
+set -- $(verify --name done -- true); done_receipt=$2
+printf -- '---\nlane: L1\nround: 1\nstatus: completed\nbase: %s\nhead: %s\ncwd: %s\n---\n## Done\n- D1: met — receipt: %s\n## Changed\n- tests/check.sh\n## Verified\nD1\n## Untested\nnone\n## Failed\nnone\n## Unknown\nnone\n' \
+  "$base" "$head" "$T/repo" "$done_receipt" > "$T/handback.md"
+python3 "$L" check-handback "$T/handback.md" >/dev/null || fail "a handback that matches git and its receipt"
+printf -- '## Done check\n- D1 it works — `true`\n- D2 the doc says so — proof: read\n' > "$T/card.md"
+python3 "$L" check-handback "$T/handback.md" --card "$T/card.md" >/dev/null && fail "a handback that leaves out the card's D2"
+sed 's#^- tests/check.sh#- app.txt#' "$T/handback.md" > "$T/h2.md"
+python3 "$L" check-handback "$T/h2.md" >/dev/null && fail "a Changed list that is not the diff"
+sed 's#^- D1: met — receipt: .*#- D1: not_met — still red#' "$T/handback.md" > "$T/h3.md"
+python3 "$L" check-handback "$T/h3.md" >/dev/null && fail "completed with a criterion not met"
+sed '/^## Unknown/,$d' "$T/handback.md" > "$T/h4.md"
+python3 "$L" check-handback "$T/h4.md" >/dev/null && fail "a handback without the four lists"
+ok "check-handback holds a handback to git, its receipts and its card"
+
+python3 "$L" accept --lane L1 --round 1 --decision REWORK --caught-by gate --label FLAKE >/dev/null
+python3 "$L" accept --lane L1 --round 2 --decision ACCEPT --caught-by none >/dev/null
+out=$(python3 "$L" stats --accepts repo)
+grep -q 'rework per handback 0.50 · accepted on the first handback 0/1' <<<"$out" || fail "stats --accepts: $out"
+ok "accept appends decisions that stats --accepts counts"
+
+git init -q --bare "$T/remote.git" && git remote add origin "$T/remote.git"
+branch=$(git rev-parse --abbrev-ref HEAD)
+python3 "$L" push --granted "" >/dev/null 2>&1 && fail "a push without the Owner's words"
+python3 "$L" push --granted "Owner: push it" --receipt "$done_receipt" >/dev/null || fail "a clean push with a receipt for HEAD"
+[ "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$(git rev-parse HEAD)" ] || fail "the remote must name HEAD"
+printf 'aws = AKIA%s\n' ABCDEFGHIJKLMNOP > key.txt && git add key.txt && git commit -qm key
+python3 "$L" push --granted "Owner: push it" >/dev/null && fail "a push that sends an AWS key"
+git reset -q --hard HEAD~1
+git clone -q "$T/remote.git" "$T/clone" && git -C "$T/clone" -c user.email=s@l -c user.name=s commit -q --allow-empty -m ahead
+git -C "$T/clone" push -q origin HEAD
+python3 "$L" push --granted "Owner: push it" >/dev/null && fail "a push while the remote has commits HEAD lacks"
+ok "push refuses no grant, a secret and a remote ahead; it checks the remote names HEAD"
+
+printf 'node_modules/\n' >> .gitignore && git commit -qam ignore
+git worktree add -q "$T/wt" -b wt-branch
+mkdir -p "$T/wt/node_modules" && echo x > "$T/wt/node_modules/m.js" && echo KEY=1 > "$T/wt/.env"
+python3 "$L" wt-check "$T/wt" --target "$branch" >/dev/null && fail "a worktree with an ignored .env"
+rm "$T/wt/.env"
+python3 "$L" wt-check "$T/wt" --target "$branch" >/dev/null || fail "a clean worktree whose commits are on the target"
+git -C "$T/wt" commit -q --allow-empty -m local
+python3 "$L" wt-check "$T/wt" --target "$branch" >/dev/null && fail "a worktree with a commit the target lacks"
+ok "wt-check refuses a worktree that would lose ignored files or commits"
+
 echo "selftest: all promises hold"
