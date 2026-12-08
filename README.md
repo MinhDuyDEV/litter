@@ -39,7 +39,7 @@ Bạn ⇄ Supervisor (session pi của bạn trong repo, gate)    — khi việc
 | lead | pi · `cliproxyapi/claude-sonnet-5-5`, thinking `high` | một mỗi lane, tối đa 6 |
 | peer | pi · `cliproxyapi/claude-sonnet-5-5`, thinking `medium` | tối đa 2 mỗi lane |
 | reviewer | pi · `cliproxyapi/mistral-glm-5.4` (GLM 5.4 qua Mistral), thinking `high` | chỉ khi có rủi ro |
-| scout | pi · `cliproxyapi/mistral-glm-5.4`, thinking `high` | khi câu hỏi trả lời được bằng đọc code |
+| scout | pi · `cliproxyapi/claude-haiku-5-5`, thinking `medium` | khi câu hỏi trả lời được bằng đọc code |
 
 Model nằm trong `roles:` của `~/.piggery/config.yaml` (`"litter/<vai>"`, `"litter-director/scout"`);
 `./install.sh` chỉ ghi entry còn thiếu. Piggery đọc `config.yaml` mỗi lần spawn, không cần restart; worker

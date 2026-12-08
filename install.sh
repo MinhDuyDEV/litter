@@ -68,8 +68,9 @@ fi
 # The law reaches every litter and litter-director role, piggery's general policy every litter role,
 # through `prompts:`; each role's harness, model and thinking go in `roles:` as "<template>/<role>", only
 # where that key is missing, so a choice made there (or moved there by piggery's own upgrade) is kept.
-# The reviewer and the Scout run on another model family than the writers (GLM 5.4, served by Mistral;
-# it has no `medium` thinking level, and piggery refuses a worker whose harness runs another level).
+# The reviewer runs on another model family than the writers (GLM 5.4, served by Mistral; it has no
+# `medium` thinking level, and piggery refuses a worker whose harness runs another level). The Scout only
+# reads and cites, so it runs on a small fast model (Haiku).
 python3 - "$PIG/config.yaml" "$BACKUP" <<'EOF'
 import os, re, shutil, sys
 path, backup = sys.argv[1], sys.argv[2]
@@ -78,8 +79,8 @@ ROLES = {
     "litter/lead": "{harness: pi, model: cliproxyapi/claude-sonnet-5-5, thinking: high}",
     "litter/peer": "{harness: pi, model: cliproxyapi/claude-sonnet-5-5, thinking: medium}",
     "litter/reviewer": "{harness: pi, model: cliproxyapi/mistral-glm-5.4, thinking: high}",
-    "litter/scout": "{harness: pi, model: cliproxyapi/mistral-glm-5.4, thinking: high}",
-    "litter-director/scout": "{harness: pi, model: cliproxyapi/mistral-glm-5.4, thinking: high}",
+    "litter/scout": "{harness: pi, model: cliproxyapi/claude-haiku-5-5, thinking: medium}",
+    "litter-director/scout": "{harness: pi, model: cliproxyapi/claude-haiku-5-5, thinking: medium}",
 }
 
 law = re.search(r"^(\s*)- file: rules/litter-law\.md\s*\n\s*roles:\s*\[([^\]]*)\]", text, re.M)
