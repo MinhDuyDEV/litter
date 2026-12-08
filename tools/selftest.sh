@@ -154,13 +154,19 @@ printf -- '---\nlane: L1\nround: 1\nstatus: completed\nbase: %s\nhead: %s\ncwd: 
 python3 "$L" check-handback "$T/handback.md" >/dev/null || fail "a handback that matches git and its receipt"
 printf -- '## Done check\n- D1 it works — `true`\n- D2 the doc says so — proof: read\n' > "$T/card.md"
 python3 "$L" check-handback "$T/handback.md" --card "$T/card.md" >/dev/null && fail "a handback that leaves out the card's D2"
+printf -- '## Done check\n- D1 `app.txt` reads fixed — `litter verify --name done -- true` (test)\n' > "$T/card.md"
+python3 "$L" check-handback "$T/handback.md" --card "$T/card.md" >/dev/null || fail "a receipt of the card's own command"
+printf -- '## Done check\n- D1 it works — `sh tests/check.sh` (test)\n' > "$T/card.md"
+python3 "$L" check-handback "$T/handback.md" --card "$T/card.md" >/dev/null && fail "a receipt of another command than the card's"
+printf -- '## Done check\n- D1 it works — gate full\n' > "$T/card.md"
+python3 "$L" check-handback "$T/handback.md" --card "$T/card.md" >/dev/null && fail "a receipt that is not the card's gate"
 sed 's#^- tests/check.sh#- app.txt#' "$T/handback.md" > "$T/h2.md"
 python3 "$L" check-handback "$T/h2.md" >/dev/null && fail "a Changed list that is not the diff"
 sed 's#^- D1: met — receipt: .*#- D1: not_met — still red#' "$T/handback.md" > "$T/h3.md"
 python3 "$L" check-handback "$T/h3.md" >/dev/null && fail "completed with a criterion not met"
 sed '/^## Unknown/,$d' "$T/handback.md" > "$T/h4.md"
 python3 "$L" check-handback "$T/h4.md" >/dev/null && fail "a handback without the four lists"
-ok "check-handback holds a handback to git, its receipts and its card"
+ok "check-handback holds a handback to git, its receipts and its card, each receipt to the card's command"
 
 python3 "$L" accept --lane L1 --round 1 --decision REWORK --caught-by gate --label FLAKE >/dev/null
 python3 "$L" accept --lane L1 --round 2 --decision ACCEPT --caught-by none >/dev/null

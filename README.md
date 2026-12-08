@@ -89,7 +89,7 @@ litter verify --again 'đếm flake' -- pnpm test      # chạy lại dù đã c
 litter recheck <receipt> --head <commit>            # REFUSED nếu không PASS hoặc code, input, log, artifact đã đổi
 litter repro <fail-receipt> <pass-receipt>          # bug fix: cùng check, FAIL trước, PASS sau
 litter delta <base>..<head> --protected             # file, dòng, test bị yếu đi, lệnh tắt lint/type, khái niệm, file phanh
-litter check-handback <file> --card <card>          # handback khớp git, mỗi D# có biên nhận, mỗi suppression có lý do
+litter check-handback <file> --card <card>          # handback khớp git, mỗi D# có biên nhận của đúng lệnh hay gate card ghi, mỗi suppression có lý do
 litter accept --handback <file> --decision ACCEPT --caught-by <…> [--preventable-by lint|type|test|structure]
 litter push                                         # chỉ push khi không bị tụt sau, không lộ secret, biên nhận còn đứng
 litter wt-check <worktree>                          # xoá worktree có mất gì không

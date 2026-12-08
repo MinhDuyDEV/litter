@@ -622,13 +622,29 @@ def read_form(path):
 
 
 def card_criteria(path):
-    """{D#: proof} from a card's `## Done check`: proof is `read` when the line says `proof: read`."""
+    """{D#: {proof, gate, commands}} from a card's `## Done check`: proof is `read` when the line says
+    `proof: read`; gate or commands are what its receipt must have run, when the line names them."""
     _, sections = read_form(path)
     found = {}
     for line in sections.get("done check", []):
-        m = re.match(r"-\s*(D\d+)\b", line.strip())
-        if m:
-            found[m.group(1)] = "read" if re.search(r"proof:\s*read\b", line) else "receipt"
+        m = re.match(r"-\s*(D\d+)\b(.*)", line.strip())
+        if not m:
+            continue
+        # the check follows the last dash; what someone can observe, before it, may quote code too
+        check = re.split(r"\s[—–]\s", m.group(2))[-1]
+        gate = re.search(r"\bgate\s+([\w.-]+)", check)
+        commands = []
+        for span in re.findall(r"`([^`]+)`", check):
+            try:
+                argv = shlex.split(span)
+            except ValueError:
+                continue
+            if argv[:2] == ["litter", "verify"]:  # the card may name the whole verify line
+                argv = argv[argv.index("--") + 1:] if "--" in argv else []
+            if argv:
+                commands.append(argv)
+        found[m.group(1)] = {"proof": "read" if re.search(r"proof:\s*read\b", line) else "receipt",
+                             "gate": gate.group(1) if gate else None, "commands": commands}
     return found
 
 
@@ -681,13 +697,22 @@ def cmd_check_handback(a):
         kind, _, where = evidence.partition(":")
         kind, where = kind.strip(), where.strip().strip("`")
         if kind == "receipt":
-            why = receipt_problems(load_receipt(where), head) if os.path.isfile(where) else ["no such receipt"]
+            r = load_receipt(where) if os.path.isfile(where) else None
+            why = receipt_problems(r, head) if r else ["no such receipt"]
+            # a PASS of a lighter check is not the card's proof: fewer cases, a narrower filter, another script
+            asks = (expected or {}).get(d)
+            if r and asks:
+                ran = shlex.join(r.get("command") or [])
+                if asks["gate"] and (r.get("gate") or {}).get("name") != asks["gate"]:
+                    why.append(f"it ran `{ran}`, the card asks gate {asks['gate']}")
+                elif not asks["gate"] and asks["commands"] and r.get("command") not in asks["commands"]:
+                    why.append(f"it ran `{ran}`, the card asks `{shlex.join(asks['commands'][-1])}`")
             if why:
                 problems.append(f"{d}: receipt {where}: " + "; ".join(why))
         elif kind == "read":
             if expected is None:
                 warnings.append(f"{d} is met by reading ({where}); give --card to check the card allows that")
-            elif expected.get(d) != "read":
+            elif (expected.get(d) or {}).get("proof") != "read":
                 problems.append(f"{d} is met by reading, but the card asks a receipt")
         else:
             problems.append(f"{d} is met with no `receipt: <path>` or `read: <path:line>`")
