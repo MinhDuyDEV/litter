@@ -339,7 +339,7 @@ def cmd_verify(a):
 
     receipt = {
         "version": 1, "name": name, "kind": a.kind, "command": command, "cwd": cwd, "inputs": inputs,
-        "root": before["root"], "head": before["head"], "digest": before["digest"], "clean": before["clean"],
+        "root": before["root"], "repo": main_root(before["root"]), "head": before["head"], "digest": before["digest"], "clean": before["clean"],
         "started": datetime.datetime.fromtimestamp(started, datetime.timezone.utc).isoformat(),
         "seconds": round(time.time() - started, 1), "exit": exit_code, "error": error,
         "verdict": verdict, "log": str(log), "log_sha256": file_digest(log),
@@ -449,8 +449,11 @@ def cmd_repro(a):
             problems.append(f"the {which} log is missing or changed")
     if bad.get("command") != good.get("command"):
         problems.append("the two receipts ran different commands")
-    root = good["root"]
-    if bad["head"] == good["head"]:
+    # a lane's worktree goes once it merges; its repository's main checkout stays and holds the same commits
+    root = next((p for p in (good["root"], good.get("repo")) if p and os.path.isdir(p)), None)
+    if root is None:
+        problems.append(f"neither {good['root']} nor its repository exists any more")
+    elif bad["head"] == good["head"]:
         problems.append("both ran on the same commit")
     elif git_code(root, "merge-base", "--is-ancestor", bad["head"], good["head"]) != 0:
         problems.append(f"{bad['head'][:12]} is not an ancestor of {good['head'][:12]}")

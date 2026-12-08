@@ -236,6 +236,15 @@ git revert --no-edit HEAD >/dev/null && echo fixed > app.txt && git commit -qam 
 out=$(python3 "$L" stats --accepts r2)
 grep -q 'reverted 1 (L2) · touched by a later `fix` commit 1 (L2)' <<<"$out" || fail "stats must follow a revert and a later fix: $out"
 ok "accept --handback records base and head; stats follows reverts and later fixes"
+
+git worktree add -q "$T/r2wt" -b bugfix
+(cd "$T/r2wt" && mkdir -p tests && echo broken > bug.txt && printf '#!/bin/sh\ngrep -q fixed bug.txt\n' > tests/bug.sh && git add . && git commit -qm 'test: the bug')
+set -- $(verify --cwd "$T/r2wt" --name bug2 -- sh tests/bug.sh); f2=$2
+(cd "$T/r2wt" && echo fixed > bug.txt && git commit -qam 'fix: the bug')
+set -- $(verify --cwd "$T/r2wt" --name bug2 -- sh tests/bug.sh); p2=$2
+git worktree remove --force "$T/r2wt"
+python3 "$L" repro "$f2" "$p2" >/dev/null || fail "repro once the lane's worktree is gone: $(python3 "$L" repro "$f2" "$p2")"
+ok "repro reads the repository's main checkout once a lane's worktree is gone"
 cd "$T/repo"
 
 # PATH without piggery: the check must not depend on, or start, a daemon on the machine running selftest
