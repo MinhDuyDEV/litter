@@ -108,13 +108,14 @@ python3 tools/eval.py run                           # 7 kịch bản chấm bằ
 - `--fails-at <base>` chạy check ở base trong worktree nháp, chép test mới/đổi vào, mượn `node_modules`/`.venv`
   qua symlink; check vẫn PASS ở base thì verdict là FAIL (test không chứng minh thay đổi).
 
-Khái niệm theo repo khai trong `.litter.json`:
+Khái niệm theo repo và file phanh (`delta --protected` báo khi chúng bị đổi, đọc ở base) khai trong `.litter.json`:
 
 ```json
 {"concepts": [
   {"name": "prisma model/enum", "paths": ["prisma/**/*.prisma"], "line": "^\\s*(model|enum)\\s+\\w+"},
   {"name": "web page", "paths": ["apps/**/page.tsx"], "file": true}
-]}
+],
+ "protected": {"P1": ["drizzle/**"], "P7": ["test/model/**", "test/lock-order.known"]}}
 ```
 
 ## Skill

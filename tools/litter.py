@@ -48,7 +48,8 @@ SKIP = re.compile(r"\b(it|test|describe|context|suite)\.(skip|only|todo|fixme)\b
 # a FAIL that comes from setting up rather than from the behaviour under test
 SETUP_FAILURE = re.compile(r"command not found|Cannot find module|ModuleNotFoundError|No module named|"
                            r"error TS\d{4}|SyntaxError|ECONNREFUSED|EADDRINUSE|cannot find package|"
-                           r"compil(e|ation) (error|failed)|failed to compile|no such file or directory", re.I)
+                           r"compil(e|ation) (error|failed)|failed to compile|no such file or directory|"
+                           r"executable file not found|error getting credentials|Cannot connect to the Docker daemon", re.I)
 # a line that turns a lint rule or the type checker off instead of fixing what it found
 SUPPRESS = re.compile(r"eslint-disable|@ts-(ignore|expect-error|nocheck)\b|biome-ignore|#\s*type:\s*ignore|#\s*noqa\b|"
                       r"pylint:\s*disable|//\s*nolint\b|@SuppressWarnings|#!?\[allow\(|\bas any\b|"

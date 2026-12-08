@@ -133,15 +133,20 @@ ok "--gate and --protected read .litter.json at the base; delta shows weakened t
 
 printf '#!/bin/sh\ngrep -q fixed app.txt\n' > tests/check.sh && echo broken > app.txt
 printf '#!/bin/sh\ngrep -q fixed app.txt || { echo "Error: Cannot find module x"; exit 1; }\n' > tests/setup.sh
+# the line a runtime check printed when docker could not pull its images (2026-12-08)
+printf '#!/bin/sh\ngrep -q fixed app.txt || { echo "error getting credentials - err: exec: \\"docker-credential-osxkeychain\\": executable file not found in \\$PATH"; exit 1; }\n' > tests/stack.sh
 git add . && git commit -qm repro
 set -- $(verify --name bug -- sh tests/check.sh); bug=$2
 [ "$1" = FAIL ] || fail "the reproduction must FAIL first, got $1"
 set -- $(verify --name setup -- sh tests/setup.sh); setup=$2
+set -- $(verify --name stack -- sh tests/stack.sh); stack=$2
 echo fixed > app.txt && git commit -qam fix
 set -- $(verify --name bug -- sh tests/check.sh); fixed=$2
 python3 "$L" repro "$bug" "$fixed" >/dev/null || fail "a FAIL then a PASS of the same unchanged check"
 set -- $(verify --name setup -- sh tests/setup.sh)
 python3 "$L" repro "$setup" "$2" >/dev/null && fail "a FAIL from setup"
+set -- $(verify --name stack -- sh tests/stack.sh)
+python3 "$L" repro "$stack" "$2" >/dev/null && fail "a FAIL from a stack that never came up"
 printf '#!/bin/sh\ntrue\n' > tests/check.sh && git commit -qam weaken
 set -- $(verify --name bug -- sh tests/check.sh)
 python3 "$L" repro "$bug" "$2" >/dev/null && fail "a PASS reached by changing the check"
