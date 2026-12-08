@@ -191,4 +191,15 @@ git -C "$T/wt" commit -q --allow-empty -m local
 python3 "$L" wt-check "$T/wt" --target "$branch" >/dev/null && fail "a worktree with a commit the target lacks"
 ok "wt-check refuses a worktree that would lose ignored files or commits"
 
+# PATH without piggery: the check must not depend on, or start, a daemon on the machine running selftest
+nopig() { PATH=/usr/bin:/bin "$@"; }
+nopig python3 "$L" director init "$T/hq" >/dev/null || fail "director init"
+[ -f "$T/hq/AGENTS.md" ] && [ -d "$T/hq/.git" ] && [ -f "$LITTER_HOME/director" ] || fail "init must lay out the desk and name it"
+echo mine >> "$T/hq/notes.md"
+nopig python3 "$L" director init "$T/hq" >/dev/null && grep -q mine "$T/hq/notes.md" || fail "init again must keep what the Director wrote"
+nopig python3 "$L" director init "$T/hq2" >/dev/null 2>&1 && fail "a second Director on one machine"
+(cd "$T/repo" && nopig python3 "$L" director check >/dev/null) && fail "director check outside the Director's directory"
+(cd "$T/hq" && nopig python3 "$L" director check >/dev/null) || fail "director check in its directory"
+ok "one Director per machine: init lays out its desk, check refuses another place"
+
 echo "selftest: all promises hold"

@@ -1,101 +1,107 @@
 # litter
 
-Template piggery cho **một outcome mỗi lần**: phanh đặt *trước* khi làm, biên nhận ở cuối. Xem trong
+Template piggery cho **một outcome mỗi lần**: card có tiêu chí D1…Dn, chỉ dừng hỏi bạn ở **phanh**, xong
+là có **biên nhận** cho từng D#. Mỗi máy có thêm một **Director** cho việc trải nhiều repo. Xem trong
 Paseo bằng PigMonitor.
 
-## Vì sao không dùng workroom nữa
+## Ý tưởng
 
-workroom nhận spec rồi làm cho hết: frontier của spec chọn việc, brief coi mỗi mục trong spec là
-`Decision`, review hỏi "đúng spec chưa", và mỗi finding lại thành việc mới. Vì vậy dây chuyền chỉ biết
-**thêm**, tức là đi tối ưu cái dù (xem vhlam.com, bài SLP và bài anti-pattern). litter đổi đúng ba chỗ:
-
-1. **Outcome là lời của bạn**: một hành trình người dùng hoặc một câu hỏi. Spec, ticket, ADR, docs chỉ
-   là context và phương án đang thử.
-2. **Phanh trước khi làm**: Lead đọc code rồi gửi `plan` gồm lộ trình ngắn nhất, thứ sẽ xoá, số khái
-   niệm mới so với ngân sách, và check chứng minh. Chưa có `go` của Supervisor thì không ai được viết code.
-3. **Xong là có biên nhận**: `litter verify` ghi lại check đã PASS trên đúng code và loại bằng chứng của
-   nó (`test`, `runtime`, `analysis`); `litter recheck --head <commit>` từ chối biên nhận không chạy trên
-   đúng commit được giao. Hành trình chỉ được báo là chạy khi có biên nhận `runtime` (hoặc bạn tự đi thử).
-   Finding chỉ có ba nhãn `fix-now / known / drop`, và chỉ bạn được mở issue.
+1. **Outcome là lời của bạn**: một hành trình người dùng hoặc một câu hỏi. Spec, ticket, ADR, docs chỉ là
+   context và phương án đang thử.
+2. **Chỉ phanh mới chờ bạn** (law 3): P1 dữ liệu thật, migration, schema · P2 auth, secret · P3 contract công
+   khai · P4 tiền, quota trả phí · P5 push, merge lên nhánh chung, deploy, publish · P6 nhắn ra ngoài team ·
+   P7 đổi nghĩa của "xanh" (CI, gate, config lint/test, test bị yếu đi, AGENTS.md, `.litter.json`, prompt
+   của litter) · P8 cài hoặc sửa config toàn máy. Trong card và `Granted` thì Lead gửi `plan` rồi làm luôn;
+   plan đụng phanh chưa cấp, hoặc đổi Outcome hay một D#, mới chờ `go`.
+3. **Xong là có biên nhận**: `litter verify` ghi kết quả check gắn với đúng commit; `litter check-handback`
+   đối chiếu handback với git và biên nhận; bạn hoặc Director nghiệm thu bằng `litter accept`.
 
 ## Luồng
 
 ```text
-Bạn ⇄ Supervisor (session pi của bạn trong Paseo, gate)
-        │  outcome card: Outcome · Why now · Not now · Done check · Budget · Candidate · Unknowns · Granted
-        └─ Lead ── plan ──▶ Supervisor ── go | rework | hỏi bạn
-             │   └─ note khi đổi hướng ──▶ Supervisor ghi vào journal (~/.litter/journal/<repo>.md)
-             ├─ peer  ×≤2  (làm cùng Lead, một scope, worktree riêng khi đụng chung file)
-             └─ reviewer   (context mới, không phải người viết, chỉ đọc, chỉ khi plan nêu rủi ro: dữ liệu, auth, đồng thời,
-                            migration, contract công khai, hoặc sửa đã hỏng hai lần)
-câu hỏi khó / review quan trọng: Supervisor gọi taskforce `advisor` hoặc `dual-lens`
+Bạn ⇄ Director (một mỗi máy, ~/workspace/litter-hq)       — khi việc trải nhiều repo, hoặc chưa biết thuộc repo nào
+        │  program P<nn>: lời bạn · D1…Dn · contract chung · thứ tự · các part
+        ├─ scout (đọc code ở commit cố định, trả lời có path:line)
+        └─ task ──▶ Supervisor của từng repo                (Director không bao giờ nhắn Lead hay Peer)
+Bạn ⇄ Supervisor (session pi của bạn trong repo, gate)    — khi việc chỉ nằm trong một repo
+        │  card: Outcome · Why now · Not now · Done check D1…Dn · Budget · Unknowns · Granted
+        ├─ scout
+        └─ Lead ── plan ──▶ Supervisor  (chờ go chỉ khi đụng phanh hoặc đổi Outcome/D#)
+             ├─ peer ×≤2   nói thẳng với Lead, không qua Supervisor
+             ├─ reviewer   model khác họ với người viết, chỉ đọc, chỉ khi plan nêu rủi ro
+             └─ scout
 ```
 
 | Vai | Harness / model (máy này) | Khi nào |
 |---|---|---|
-| supervisor | session của bạn | luôn có |
-| lead | pi · `cliproxyapi/claude-sonnet-5-5` | một cho mỗi lane: mỗi service mà outcome đổi một lane, tối đa 6; repo một service thì một lane |
-| peer | pi · `cliproxyapi/claude-sonnet-5-5`, thinking `medium` | tối đa 2 cùng lúc |
-| reviewer | pi · `cliproxyapi/claude-opus-5-5`, thinking `medium` | chỉ khi có rủi ro |
+| director | session của bạn trong `litter-hq` | việc nhiều repo |
+| supervisor | session của bạn trong repo | luôn có |
+| lead | pi · `cliproxyapi/claude-sonnet-5-5`, thinking `high` | một mỗi lane, tối đa 6 |
+| peer | pi · `cliproxyapi/claude-sonnet-5-5`, thinking `medium` | tối đa 2 mỗi lane |
+| reviewer | pi · `cliproxyapi/mistral-glm-5.4` (GLM 5.4 qua Mistral), thinking `high` | chỉ khi có rủi ro |
+| scout | pi · `cliproxyapi/mistral-glm-5.4`, thinking `high` | khi câu hỏi trả lời được bằng đọc code |
 
-Model của từng vai nằm trong `roles:` của `~/.piggery/config.yaml` (`"litter/lead"`, `"litter/peer"`,
-`"litter/reviewer"`), không nằm trong manifest. `./install.sh` chỉ ghi entry nào còn thiếu, nên muốn đổi
-model thì sửa thẳng ở đó rồi `piggery restart` (daemon đọc `roles:` một lần lúc khởi động); worker đang
-chạy thì `piggery model <worker>`. Từ piggery v0.13, `piggery reload <worker>` khởi động lại một worker
-trong session của nó với prompts và model đọc lại từ config (trừ model đặt tay bằng `piggery model`),
-nên sau `./install.sh` không cần restart cả daemon chỉ để worker đang chạy đọc law mới.
+Model nằm trong `roles:` của `~/.piggery/config.yaml` (`"litter/<vai>"`, `"litter-director/scout"`);
+`./install.sh` chỉ ghi entry còn thiếu. Piggery đọc `config.yaml` mỗi lần spawn, không cần restart; worker
+đang chạy đọc lại bằng `piggery reload <worker>`, đổi model tức thì bằng `piggery model <worker>`.
+(`mistral/zai-glm-5-4` gọi thẳng bằng key Vibe bị 403, nên đi qua cliproxyapi. GLM 5.4 chỉ có thinking `low`,
+`high`, `max`: đặt `medium` thì pi chạy `high` và piggery từ chối mở worker.)
 
-Repo cần ít lane hơn, hoặc có tài nguyên phải chạy lần lượt (ví dụ một lock cho e2e nặng), ghi điều đó vào
-`AGENTS.md` của repo: luật của project thắng khi nó chặt hơn law (`rules/litter-law.md`, dòng 1).
+Repo cần ít lane hơn, hoặc có tài nguyên phải chạy lần lượt, ghi vào `AGENTS.md` của repo: luật của project
+thắng khi nó chặt hơn law.
 
 ## Cài
 
-Cần piggery v0.11 trở lên (`roles:` trong `config.yaml`, timer `working_for` và `every`); bản cũ hơn thì
-installer dừng trước khi chép gì: chạy `piggery update` rồi `piggery setup --outdated` trước.
+Cần piggery v0.11 trở lên.
 
 ```bash
-./install.sh        # selftest → template + law vào ~/.piggery → ~/.local/bin/litter → prompts: + roles: → piggery check
-piggery restart     # khi installer vừa thêm entry vào prompts: hoặc roles:
+./install.sh   # selftest + budget → template litter, litter-director, law → ~/.litter/forms → ~/.local/bin/litter
+               # → skill vào ~/.agents/skills → pi-utils ra khỏi worker → prompts: + roles: → piggery check → litter doctor
+litter doctor  # máy đã đủ cho litter chưa (chỉ đọc)
 ```
 
-Máy đã cài workroom: chạy `sh tools/retire-workroom.sh` thay cho `./install.sh` (gỡ skill và template cũ rồi cài
-litter); xem [docs/MIGRATE.md](docs/MIGRATE.md).
-
-Installer chạy lại bao nhiêu lần cũng được. File bị thay được giữ ở `~/.litter/backups/<thời điểm>/`. Nếu
-`piggery check` từ chối, `config.yaml` được trả về như cũ.
+Installer chạy lại bao nhiêu lần cũng được; file bị thay giữ ở `~/.litter/backups/<thời điểm>/`; nếu
+`piggery check` từ chối thì `config.yaml` được trả về như cũ. Máy cũ còn workroom: `sh tools/retire-workroom.sh`
+([docs/MIGRATE.md](docs/MIGRATE.md)). Journal kiểu cũ `~/.litter/journal/<repo>.md`: `python3
+tools/split-journal.py` (chạy thử) rồi `--apply` để tách sang `~/.litter/repos/<repo>/`.
 
 ## Dùng
 
-Mở session pi trong project (trong Paseo) và nói: *"found a litter team: <điều bạn muốn có>"*.
-Supervisor sẽ chốt outcome card với bạn trước, rồi mới mở lane. Nó ghi journal ở
-`~/.litter/journal/<repo>.md`, mỗi repo một file dù mở bao nhiêu team ở đó (kể cả team `-2`), heading ghi
-ngày và tên team (plan, go, note, ask và câu trả lời, việc đang chờ bạn); khi bạn quay lại
-sau một lúc vắng, nó báo cáo từ đó.
+**Một repo**: mở session pi trong repo và nói *"found a litter team: <điều bạn muốn có>"*. Supervisor chốt card
+với bạn rồi mới mở lane. File của nó ở `~/.litter/repos/<repo>/`, dùng chung cho mọi team mở ở repo đó:
+`grants.md`, `notes.md` (≤150 dòng), `known.md`, `roadmap.md`, `decisions.md`, `cards/`, `handbacks/`,
+`scouts/`, `journal/<YYYY-MM>.md`.
+
+**Nhiều repo**: `litter director init` (mặc định `~/workspace/litter-hq`, một repo git chỉ trên máy), mở
+session pi ở đó và nói *"found a litter-director team"*. Ghi các repo vào `repos.md`. Director chia việc thành
+program, gửi từng part cho Supervisor của repo, nghiệm thu bằng biên nhận và cho land theo thứ tự (bên cung
+cấp contract trước). Phanh không bao giờ cấp qua Director: bạn cấp ở session của repo đó. `litter director
+check` từ chối Director thứ hai hoặc Director chạy sai thư mục.
+
+Các form nằm ở `~/.litter/forms/`: `program`, `handback`, `report`, `decision-needed`, `scout-question`.
 
 ```bash
-litter verify -- pnpm test                    # chạy không qua shell; in "<VERDICT> <receipt>"; exit 0 chỉ khi PASS
-litter verify --input .env.local --name e2e -- nx run api:e2e
-litter verify --kind runtime --artifact out/journey.png --unverified 'chưa thử Safari' -- node e2e/journey.mjs
-litter recheck ~/.litter/receipts/<repo>/<…>.json   # REFUSED nếu không PASS, HEAD đã đổi, cây đã đổi, input, log hoặc artifact đã đổi
-litter recheck <receipt> --head <commit>      # khi nghiệm thu: REFUSED nếu check không chạy trên đúng commit đó với cây sạch
-litter delta origin/develop                   # file, dòng docs/tests/code, marker TEMPORARY:, khái niệm thêm/bớt
-litter stats <team>                           # thành viên (handback gửi, rework nhận, theo model), mail theo kind, tỉ lệ trên mỗi handback
+litter verify -- pnpm test                          # in "<VERDICT> <receipt>"; exit 0 chỉ khi PASS
+litter verify --kind runtime --name signup --pre "<doctor>" --artifact out/end.png --unverified 'Safari' -- node e2e/journeys/signup.mjs
+litter verify --cwd ../web --with ../api --kind runtime -- …   # hành trình qua hai repo: biên nhận ghi cả hai HEAD
+litter recheck <receipt> --head <commit>            # REFUSED nếu không PASS hoặc code, input, log, artifact đã đổi
+litter repro <fail-receipt> <pass-receipt>          # bug fix: cùng check, FAIL trước, PASS sau
+litter delta <base>..<head> --protected             # file, dòng, test bị yếu đi, khái niệm, file phanh bị đụng
+litter check-handback <file> --card <card>          # handback khớp git, mỗi D# có biên nhận đúng commit
+litter accept --lane <l> --round <n> --decision ACCEPT --caught-by <…>
+litter push                                         # chỉ push khi không bị tụt sau, không lộ secret, biên nhận còn đứng
+litter wt-check <worktree>                          # xoá worktree có mất gì không
+litter stats <team> | litter stats --accepts <repo|all>
 ```
 
-- Verdict có bốn loại: `PASS`, `FAIL`, `BLOCKED` (không chạy được, quá thời gian, hoặc không để lại
-  artifact đã hứa), `STALE` (code đổi trong lúc check chạy).
-- `--kind` nói biên nhận chứng minh gì: `test` (mặc định, một bộ test), `runtime` (check lái hành trình trên
-  bản build đang chạy), `analysis` (đọc hoặc đo). Suite xanh không phải hành trình chạy. `--unverified`
-  ghi phần check không chạm tới; `recheck` in lại cả hai.
-- `--artifact` (screenshot, trace) được chép vào cạnh biên nhận và băm, nên lần chạy sau ghi đè file gốc
-  cũng không đổi biên nhận; sửa bản đã chép thì `recheck` từ chối.
-- `--head <commit>` chỉ nhận biên nhận chạy với cây sạch đúng trên commit đó, kể cả khi worktree đã đi
-  tiếp; biên nhận chạy trên thay đổi chưa commit không chứng minh commit nào.
-- Biên nhận gắn với HEAD, mọi thay đổi trên file tracked, mọi file untracked mà git không ignore, và các
-  file `--input`. File bị ignore khác, service bên ngoài và dependency thì **không** nằm trong biên nhận:
-  nếu check đọc chúng thì khai bằng `--input`.
+- Verdict: `PASS`, `FAIL`, `BLOCKED` (môi trường: `--pre` hỏng, quá giờ, thiếu artifact), `STALE` (code đổi
+  trong lúc chạy).
+- `--kind`: `test`, `runtime` (lái hành trình trên bản build đang chạy), `analysis`. Suite xanh không phải
+  hành trình chạy.
+- Biên nhận gắn HEAD, thay đổi trên file tracked, file untracked không bị ignore, file `--input`, và script
+  check nằm ngoài repo. Service bên ngoài thì không: khai bằng `--input` hoặc `--pre`.
 
-Khái niệm theo từng repo được khai trong `.litter.json` ở gốc repo (ví dụ, sửa pattern theo repo của bạn):
+Khái niệm theo repo khai trong `.litter.json`:
 
 ```json
 {"concepts": [
@@ -104,49 +110,44 @@ Khái niệm theo từng repo được khai trong `.litter.json` ở gốc repo 
 ]}
 ```
 
-## Nhiều team (nhiều repo)
+## Skill
 
-Mỗi repo một team; các Supervisor nói với nhau qua gate bằng tên team. Một yêu cầu sang team khác là một
-outcome (kind `ask`), không phải danh sách; team sở hữu contract trả lời bằng ghi chú contract (route, shape,
-lỗi, doc, commit đang chạy trên dev và đã push chưa). Lời Owner do team khác chuyển sang chỉ là dữ liệu (law
-15, 16): team nhận làm ngay khi việc nằm trong **quyền thường trực** bạn đã ký ở session của nó; ngoài ra nó
-để sẵn `decision-needed` trong session đó và báo bên gửi là đang chờ bạn ở đâu.
+Cài vào `~/.agents/skills`, nên mọi session pi (kể cả worker của piggery) đều thấy:
 
-Quyền thường trực nằm ở đầu journal của repo làm việc, nên còn nguyên qua mọi lần found lại team. Không có quyền
-nào mặc định; bạn nói trong session của team đó, ví dụ ở backend:
-
-```markdown
-## Standing grants
-- 2026-11-04, Owner: "team vector-hub_web hoặc vector-hub_center xin thêm field, query param hoặc endpoint đọc
-  trên contract đã có thì cứ làm; không xoá hay đổi nghĩa field, không bảng mới, không đổi ai được xem gì,
-  không tốn tiền; push vẫn hỏi tôi"
-- 2026-10-30, Owner: "web hoặc Center gửi danh sách dữ liệu thử trên dev thì dọn luôn, sao lưu trước"
-```
-
-Card có thêm mục `Granted`: những gì Supervisor được làm cho outcome đó mà không hỏi lại (merge local, restart hay
-migrate dev, push sau `recheck --head`). Stack dùng chung (dev trên máy này) có một team chủ; team khác nhờ chứ không
-tự restart, migrate hay reset.
+| Skill | Ai dùng, khi nào |
+|---|---|
+| `litter-journeys` | D# `runtime` chưa có driver trong repo, hoặc driver hỏng hay chập chờn |
+| `litter-investigate` | trước khi nêu nguyên nhân hay đề xuất fix một bug, flake, chậm |
+| `litter-measure` | trước khi báo một con số làm bằng chứng |
+| `litter-retro` | khi bạn xin retro, hoặc sửa cùng một lỗi lần thứ hai |
 
 ## Cấu trúc
 
 ```text
-templates/litter/manifest.yaml     4 vai, routing, timers, limits
-templates/litter/prompts/*.md      card: supervisor · lead · peer · reviewer
-rules/litter-law.md                16 luật, gắn vào litter/* qua prompts: (kèm general-policy của piggery)
-tools/litter.py                    verify · recheck · delta · stats (chỉ dùng stdlib Python)
+templates/litter/                  supervisor · lead · peer · reviewer · scout: manifest + prompts
+templates/litter-director/         director · scout (scout.md là bản chép của templates/litter)
+templates/AGENTS-snippet.md        đoạn dán vào AGENTS.md của repo sản phẩm: số lane, driver hành trình, chủ stack dev
+rules/litter-law.md                16 luật, cho litter/* và litter-director/*
+forms/                             program · handback · report · decision-needed · scout-question
+skills/                            4 skill ở trên
+hq/                                khung thư mục của Director (litter director init chép ra)
+tools/litter.py                    mọi lệnh litter (chỉ stdlib Python)
 tools/selftest.sh                  mỗi lời hứa của litter.py một check
-tools/retire-workroom.sh           chuyển máy từ workroom sang litter (docs/MIGRATE.md)
+tools/budget.sh                    trần số từ của từng prompt và skill (chỉ được hạ)
+tools/split-journal.py             tách journal kiểu cũ
+docs/promoted.md                   mỗi thay đổi rút ra từ retro
+docs/measure.md                    số nền trước bản này và tiêu chí giữ hay bỏ Scout, Director, reviewer GLM
+AGENTS.md                          luật khi sửa chính litter
 install.sh
 ```
 
 ## Giới hạn
 
-- **Chưa chạy với một team thật.** Cổng nghiệm thu là một outcome thật đi trọn từ card tới biên nhận,
-  rồi so `litter stats` với lần chạy workroom trên vector-hub: rework 0.29 và review 1.05 trên mỗi
-  handback, 216/654 mail không có kind, 58 ack.
-- Supervisor xem worktree của lane trước `go` đầu tiên (log và status) nên phát hiện code viết trước `go`,
-  nhưng không chặn được việc ghi file; "chỉ đọc" của reviewer vẫn chỉ là luật trong prompt.
-- `stats` đọc thẳng schema nội bộ của `~/.piggery/piggery.db`, nên có thể hỏng khi piggery đổi schema.
+- **Bản này chưa chạy với một outcome thật.** Cổng nghiệm thu là một outcome đi trọn từ card tới
+  `litter accept`, rồi so `litter stats --accepts` với các lần chạy trước.
+- Phanh và "chỉ đọc" của reviewer và scout vẫn là luật trong prompt; litter chỉ phát hiện sau (`delta
+  --protected`, `check-handback`), không chặn việc ghi file.
+- `stats <team>` đọc thẳng schema nội bộ của `~/.piggery/piggery.db`, có thể hỏng khi piggery đổi schema.
 - Worker cần `litter` trên PATH.
 
 Nguồn gốc nội dung: [NOTICE.md](NOTICE.md).

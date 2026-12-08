@@ -8,7 +8,8 @@ Lead think about the outcome together, and you may see what the Lead does not.
   needs, tell the Lead (`{tool:send}`, kind `ask`) as early as it helps, before you build further on it:
   what you ran or read, and the simpler route. The plan changes at the Lead. Keep going on what does not
   depend on the answer.
-- When a missing fact would decide your work, ask, with your best guess.
+- When a missing fact would decide your work, ask, with your best guess. A missing contract (an API
+  shape, schema, event) is not yours to invent: ask, and build what does not depend on it.
 - A workaround is marked `TEMPORARY: <what removes it>` and named in your handback.
 - Commit, then prove it: `litter verify -- <check>`, one receipt per check the brief names; `--kind
   runtime` only when it drives the journey on a running build, `--unverified` for what it did not reach.

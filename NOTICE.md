@@ -7,6 +7,11 @@
 | `tools/litter.py` receipts, `recheck`, `--kind`, `--artifact`, `--unverified`, `recheck --head`; laws 8, 9 (claims have a scope, retries need a reason), the thin end-to-end journey first, the retro's failure and non-trigger case | alliance-work v0.1.18 (github.com/haohao3k/alliance-work): candidate-bound verification reports and acceptance, engineering laws, operating contract, learn-from-failure | ideas only, own code and wording; the repository has no license |
 | the Supervisor running the done check again, a bug's FAIL receipt before its PASS, a look at the worktree before the first `go`, a scope thrown away to settle an Unknown, a retro change a check enforces | pstack by Lauren Tan (github.com/cursor/plugins/tree/main/pstack) | ideas only, own wording; pstack is MIT |
 | finding labels, "a skill only for a failure seen twice", four evidence lists, the `decision-needed` shape, handback rework triggers | seatwork (github.com/sting9k/seatwork), as vendored in alliance-work | ideas only, own wording; the repository has no license |
+| `skills/litter-investigate`, the correction ladder in `skills/litter-retro`, the measuring questions in `skills/litter-measure`, a mock counts only outside the production boundary (law 11) | poteto-kit (github.com/epistex-dev/poteto-kit): `investigate`, `review-comment-to-rule`, verification guides | text adapted; MIT, Copyright (c) 2026 poteto-kit contributors |
+| `litter repro` (a FAIL for the right reason before the PASS), `caught_by` on each acceptance, rework escalation by finding | epistex (github.com/linhlban150612/epistex): `fail-on-base`, evals | ideas only, own code and wording; the repository has no license |
+| the Director and the Scout, the brake list, a check that lives in the repository, the program file, no gate-to-gate mail but the Director's | mingwei (github.com/MinhDuyDEV/mingwei), the Owner's own design | ideas only, own wording |
+| one deciding seat per scope, a question upward refused when a field is missing | paseo-team-orchestration (github.com/Minnyat/paseo-team-orchestration) | ideas only, own wording; MIT |
+| the claim kept apart from the run in a handback | paseo-slp-plugin (github.com/duongvm57/paseo-slp-plugin) | ideas only, own wording; MIT |
 
 ## piggery: MIT License
 

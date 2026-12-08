@@ -1,31 +1,34 @@
-# litter: Supervisor - Lead - Peer with the brake before the work and a receipt at the end
+# litter: Supervisor - Lead - Peer, brakes only where the Owner must decide, and a receipt at the end
 # (after piggery's slp and vhlam.com's SLP and coding-agent anti-pattern articles).
-# The Owner settles one outcome with a budget in their own session, which founds the team and becomes
-# the Supervisor (the gate). The Lead reads, sends a plan, and waits for the Supervisor's `go` before
-# anything is built; Peers each solve one scope and think about the outcome with the Lead; a reviewer with a
-# fresh context reads a candidate only when the plan named its risk. Done is a `litter verify`
-# receipt that the outcome's check passes.
+# The Owner settles one outcome as a card (Done check D1…Dn, Granted) in their own session, which founds
+# the team and becomes the Supervisor (the gate). The Lead sends a plan and builds; only a plan that
+# touches a brake the Owner did not grant, or changes the Outcome or a D#, waits for `go`. Peers each
+# solve one scope and think about the outcome with the Lead; a reviewer on another model family reads a
+# candidate only when the plan named its risk; a Scout reads code at fixed commits to answer one question
+# for the Supervisor or a Lead. Done is a `litter verify` receipt per D# and a handback that passes
+# `litter check-handback`.
 # The law (rules/litter-law.md) reaches every role through `prompts:` in ~/.piggery/config.yaml.
-# Routing is the fence: a Peer and the reviewer reach only the Lead; only the Lead reaches the Supervisor.
+# Routing is the fence: a Peer and the reviewer reach only the Lead; a Scout only whoever asked it; only
+# the Lead reaches the Supervisor.
 # Models: each role's harness, model and thinking live in `roles:` of ~/.piggery/config.yaml
-# ("litter/lead", "litter/peer", "litter/reviewer"); install.sh writes them when they are missing.
+# ("litter/lead", "litter/peer", "litter/reviewer", "litter/scout"); install.sh writes them when missing.
 template: litter
-summary: "One outcome at a time: your session (Supervisor) settles it with a budget and keeps a journal, the Lead plans the shortest route and waits for go, Peers each solve one piece with the Lead, a fresh reviewer reads risky candidates; done is a receipt that the outcome's check passes."
+summary: "One outcome at a time: your session (Supervisor) settles a card with you and keeps the repository's files, the Lead plans and builds (waiting for go only at a brake), Peers each solve one piece with the Lead, a fresh reviewer on another model reads risky candidates, a Scout answers code questions at a fixed commit; done is a receipt per criterion."
 auto_join_role: supervisor   # the session that founds the team (yours) is the Supervisor and the gate
 roles:
   supervisor:
-    description: Settles the outcome, its budget and what is not wanted now with the Owner; opens a lane; says go or rework on the Lead's plan; keeps a journal; accepts on receipts; reports outcomes.
+    description: Settles the card with the Owner; opens a lane; reads each plan and says go only at a brake; keeps the repository's files; accepts on receipts and check-handback; reports outcomes.
     instructions_file: prompts/supervisor.md
     tools: [send, inbox, who, agent]
-    can_spawn: [lead]
+    can_spawn: [lead, scout]
     can_set_cwd: true
     spawn:
       allow_tools: []
   lead:
-    description: Plans the shortest route and waits for go; splits it into scopes with one owner each; judges each handback on its receipt; integrates.
+    description: Plans the route and builds; splits it into scopes with one owner each; judges each handback on its receipts; integrates and hands back a file that check-handback passes.
     instructions_file: prompts/lead.md
     tools: [send, inbox, who, agent]
-    can_spawn: [peer, reviewer]
+    can_spawn: [peer, reviewer, scout]
     can_set_cwd: true
     spawn:
       allow_tools: []
@@ -38,8 +41,16 @@ roles:
     spawn:
       allow_tools: []
   reviewer:
-    description: Reads one candidate for one question with a fresh context, runs what it needs, edits nothing; also says what could be removed.
+    description: Reads one candidate for one question with a fresh context, runs what it needs in a scratch copy, edits nothing; also says what could be removed.
     instructions_file: prompts/reviewer.md
+    tools: [send, inbox, who]
+    can_spawn: []
+    can_set_cwd: false
+    spawn:
+      allow_tools: []
+  scout:
+    description: Answers one question by reading code at fixed commits, each fact with path:line; writes nothing, runs nothing, recommends nothing.
+    instructions_file: prompts/scout.md
     tools: [send, inbox, who]
     can_spawn: []
     can_set_cwd: false
@@ -52,16 +63,21 @@ routing:
   - {from: peer, to: lead, allow: true, cc: []}
   - {from: lead, to: reviewer, allow: true, cc: []}
   - {from: reviewer, to: lead, allow: true, cc: []}
+  - {from: supervisor, to: scout, allow: true, cc: []}
+  - {from: scout, to: supervisor, allow: true, cc: []}
+  - {from: lead, to: scout, allow: true, cc: []}
+  - {from: scout, to: lead, allow: true, cc: []}
 timers:
   # working_for fires only while a member is working with no turn end; set above a normal long turn
   - {on: lead, notify: reports_to, working_for: 45m}
   - {on: peer, notify: reports_to, working_for: 40m}
   - {on: reviewer, notify: reports_to, working_for: 30m}
+  - {on: scout, notify: reports_to, working_for: 20m}
   # every: each idle Lead is told who in the team is working, once a period, while someone works and no
   # Lead does, so a Peer that stopped without a handback is seen (nothing comes while nobody works)
   - {on: lead, every: 20m}
 limits:
-  depth: 2                 # supervisor -> lead -> peer | reviewer
-  concurrency: 20          # ceiling for 6 lanes (one per service): 6 Leads + 12 Peers + 2 reviewers; a repo lowers it in its AGENTS.md
+  depth: 2                 # supervisor -> lead -> peer | reviewer | scout
+  concurrency: 26          # ceiling for 6 lanes: 6 Leads + 12 Peers + 2 reviewers + a Scout each for the Supervisor and the Leads; a repo lowers it in its AGENTS.md
   messages_per_participant_per_minute: 20
   max_respawn_per_hour: 3

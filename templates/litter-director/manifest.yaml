@@ -1,0 +1,37 @@
+# litter-director: one per machine. The Owner's desk for work across repositories (a program): it talks
+# only to each repository's Supervisor (the gate of that repository's litter team), never to a Lead or
+# a Peer, and asks a Scout what reading code at fixed commits can answer.
+# It lives in its own directory (litter director init; default ~/workspace/litter-hq), never in the litter
+# kit or a product repository; `litter director check` refuses a second one.
+# prompts/scout.md is a copy of templates/litter/prompts/scout.md (tools/budget.sh checks they match).
+# Models: "litter-director/scout" in `roles:` of ~/.piggery/config.yaml; the Director is your session.
+template: litter-director
+summary: "One per machine: your desk for work across repositories. The Director turns it into a program of parts, sends each part to that repository's Supervisor, accepts the parts on receipts and lands them in order; it never talks to a Lead or a Peer."
+auto_join_role: director
+roles:
+  director:
+    description: Holds programs across repositories; sends each part to a repository's Supervisor; accepts parts on receipts; orders landing; reports one line per repository.
+    instructions_file: prompts/director.md
+    tools: [send, inbox, who, agent]
+    can_spawn: [scout]
+    can_set_cwd: false
+    spawn:
+      allow_tools: []
+  scout:
+    description: Answers one question by reading code at fixed commits, each fact with path:line; writes nothing, runs nothing, recommends nothing.
+    instructions_file: prompts/scout.md
+    tools: [send, inbox, who]
+    can_spawn: []
+    can_set_cwd: false
+    spawn:
+      allow_tools: []
+routing:
+  - {from: director, to: scout, allow: true, cc: []}
+  - {from: scout, to: director, allow: true, cc: []}
+timers:
+  - {on: scout, notify: reports_to, working_for: 20m}
+limits:
+  depth: 1
+  concurrency: 3
+  messages_per_participant_per_minute: 20
+  max_respawn_per_hour: 3
