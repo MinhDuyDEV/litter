@@ -242,9 +242,10 @@ git worktree add -q "$T/r2wt" -b bugfix
 set -- $(verify --cwd "$T/r2wt" --name bug2 -- sh tests/bug.sh); f2=$2
 (cd "$T/r2wt" && echo fixed > bug.txt && git commit -qam 'fix: the bug')
 set -- $(verify --cwd "$T/r2wt" --name bug2 -- sh tests/bug.sh); p2=$2
+[ "$(dirname "$p2")" = "$LITTER_HOME/receipts/r2" ] || fail "a worktree's receipt must be filed under its repository, got $p2"
 git worktree remove --force "$T/r2wt"
 python3 "$L" repro "$f2" "$p2" >/dev/null || fail "repro once the lane's worktree is gone: $(python3 "$L" repro "$f2" "$p2")"
-ok "repro reads the repository's main checkout once a lane's worktree is gone"
+ok "a lane's receipts are filed under its repository; repro reads the main checkout once the worktree is gone"
 cd "$T/repo"
 
 # PATH without piggery: the check must not depend on, or start, a daemon on the machine running selftest

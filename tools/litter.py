@@ -272,7 +272,9 @@ def cmd_verify(a):
     before_with = [snapshot(w, []) for w in others]
     name = a.name or (f"gate-{a.gate}" if gate else
                       re.sub(r"[^A-Za-z0-9._-]+", "-", " ".join(command[:3])).strip("-")[:40] or "check")
-    folder = HOME / "receipts" / Path(before["root"]).name
+    # filed by the repository, not by the worktree: a lane's worktree has whatever name its maker chose
+    repo = main_root(before["root"])
+    folder = HOME / "receipts" / Path(repo).name
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     stem, n = f"{stamp}-{name}", 1
@@ -339,7 +341,8 @@ def cmd_verify(a):
 
     receipt = {
         "version": 1, "name": name, "kind": a.kind, "command": command, "cwd": cwd, "inputs": inputs,
-        "root": before["root"], "repo": main_root(before["root"]), "head": before["head"], "digest": before["digest"], "clean": before["clean"],
+        "root": before["root"], "repo": repo, "head": before["head"], "digest": before["digest"],
+        "clean": before["clean"],
         "started": datetime.datetime.fromtimestamp(started, datetime.timezone.utc).isoformat(),
         "seconds": round(time.time() - started, 1), "exit": exit_code, "error": error,
         "verdict": verdict, "log": str(log), "log_sha256": file_digest(log),
